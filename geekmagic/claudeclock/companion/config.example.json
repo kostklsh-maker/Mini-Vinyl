@@ -1,0 +1,9 @@
+{
+  "clock": "192.168.1.196",
+  "token": "",
+  "interval_sec": 120,
+  "claude_home": "~/.claude",
+  "model_bars": ["fable", "opus", "sonnet"],
+  "count_cache_reads": true,
+  "refresh_with_cli": true
+}
