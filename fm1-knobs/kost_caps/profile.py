@@ -1,0 +1,65 @@
+"""Meridian (side profile) of the cap from the opening edge (z=0) to the top pole."""
+from typing import NamedTuple
+import numpy as np
+from .params import CapParams
+
+
+class Meridian(NamedTuple):
+    r: np.ndarray     # radius of the undisplaced surface
+    z: np.ndarray
+    nr: np.ndarray    # outward unit normal of the profile
+    nz: np.ndarray
+    u: np.ndarray     # arc length from the opening edge
+    s: np.ndarray     # arc length above the band top (0 on the band) -> pattern coordinate
+    mask: np.ndarray  # texture weight 0..1
+
+
+def _smoothstep(x):
+    x = np.clip(x, 0.0, 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def _dense_profile(p: CapParams):
+    zs = p.height - p.dome_h
+    pts = [(p.band_r - p.edge_chamfer, 0.0), (p.band_r, p.edge_chamfer), (p.band_r, p.band_top)]
+    t = np.linspace(0, 1, 60)[1:]
+    zb = p.band_top + p.blend * t
+    pts += list(zip(p.band_r + (p.base_r - p.band_r) * _smoothstep(t), zb))
+    pts.append((p.base_r, zs))
+    phi = np.linspace(0, np.pi / 2, 4000)[1:]
+    rd = p.base_r * np.cos(phi) ** (2 / 3)
+    zd = zs + p.dome_h * np.sin(phi) ** (2 / 3)
+    keep = rd >= p.pole_r
+    pts += list(zip(rd[keep], zd[keep]))
+    return np.array(pts)
+
+
+def meridian(p: CapParams, n: int) -> Meridian:
+    """Resample the profile to n points evenly spaced in arc length (corners kept exact)."""
+    d = _dense_profile(p)
+    seg = np.hypot(*np.diff(d, axis=0).T)
+    ud = np.concatenate([[0], np.cumsum(seg)])
+    u = np.linspace(0, ud[-1], n)
+    # keep the band corners exactly on the grid so the band is a clean cylinder
+    for zc in (p.edge_chamfer, p.band_top):
+        k = int(np.argmin(np.abs(d[:, 1] - zc) + (d[:, 0] != p.band_r) * 1e9))
+        u[np.argmin(np.abs(u - ud[k]))] = ud[k]
+    u = np.unique(u)
+    r = np.interp(u, ud, d[:, 0])
+    z = np.interp(u, ud, d[:, 1])
+    # normals: tangent of the dense segment each sample lies on (vertex-averaged at joints)
+    tseg = np.diff(d, axis=0) / seg[:, None]
+    tv = np.vstack([tseg[:1], tseg[:-1] + tseg[1:], tseg[-1:]])
+    k = np.clip(np.searchsorted(ud, u, side="right") - 1, 0, len(seg) - 1)
+    at_vertex = np.isclose(u, ud[k])
+    t = np.where(at_vertex[:, None], tv[k], tseg[k])
+    nr, nz = t[:, 1].copy(), -t[:, 0].copy()
+    band = (z > p.edge_chamfer + 1e-6) & (z <= p.band_top + 1e-9)
+    nr[band], nz[band] = 1.0, 0.0
+    nn = np.hypot(nr, nz)
+    nr, nz = nr / nn, nz / nn
+    u_top = ud[np.argmin(np.abs(d[:, 1] - p.band_top) + (d[:, 0] != p.band_r) * 1e9)]
+    s = np.clip(u - u_top, 0, None)
+    mask = _smoothstep((z - p.band_top) / p.blend) * _smoothstep((r - p.mask_r0) / (p.mask_r1 - p.mask_r0))
+    mask[z <= p.band_top] = 0.0
+    return Meridian(r, z, nr, nz, u, s, mask)
