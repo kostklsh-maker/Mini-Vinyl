@@ -61,5 +61,8 @@ def meridian(p: CapParams, n: int) -> Meridian:
     u_top = ud[np.argmin(np.abs(d[:, 1] - p.band_top) + (d[:, 0] != p.band_r) * 1e9)]
     s = np.clip(u - u_top, 0, None)
     mask = _smoothstep((z - p.band_top) / p.blend) * _smoothstep((r - p.mask_r0) / (p.mask_r1 - p.mask_r0))
+    # fade the relief where the dome turns upward: keeps the cap at its nominal height and
+    # leaves a smooth crown on top
+    mask *= _smoothstep((nr - p.crown_nr0) / (p.crown_nr1 - p.crown_nr0))
     mask[z <= p.band_top] = 0.0
     return Meridian(r, z, nr, nz, u, s, mask)

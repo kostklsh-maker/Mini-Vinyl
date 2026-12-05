@@ -47,3 +47,9 @@ def test_wall_thickness(h):
     wall = np.where(m.z < 8.0, m.r - bore_r, np.inf)
     assert wall.min() >= 1.0
     assert h - p.bore_depth >= 1.1 - 1e-9
+
+
+@pytest.mark.parametrize("h", [9.5, 9.1])
+def test_texture_never_exceeds_height(h):
+    m = meridian(CapParams(height=h), 2000)
+    assert (m.z + 0.87 * m.mask * m.nz).max() <= h + 1e-6

@@ -20,6 +20,8 @@ class CapParams:
     pole_r: float = 0.25           # last ring before the top pole vertex
     mask_r0: float = 1.5           # texture fades to 0 at this radius on the dome ...
     mask_r1: float = 2.3           # ... and is full above this radius
+    crown_nr0: float = 0.3         # relief is 0 where the profile normal's radial part < this ...
+    crown_nr1: float = 0.7         # ... and full above this
     # logo
     logo_height: float = 3.0
     logo_z0: float = 0.9
