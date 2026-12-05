@@ -12,7 +12,7 @@ class CapParams:
     bore_chamfer: float = 0.5      # entry chamfer, 45 deg
     # outer body
     edge_chamfer: float = 0.3      # bottom outer edge
-    band_r: float = 4.95
+    band_r: float = 4.8
     band_top: float = 4.2
     blend: float = 0.3             # band -> texture transition height
     base_r: float = 4.35           # texture valleys
@@ -20,12 +20,12 @@ class CapParams:
     pole_r: float = 0.25           # last ring before the top pole vertex
     mask_r0: float = 1.5           # texture fades to 0 at this radius on the dome ...
     mask_r1: float = 2.3           # ... and is full above this radius
-    crown_nr0: float = 0.3         # relief is 0 where the profile normal's radial part < this ...
-    crown_nr1: float = 0.7         # ... and full above this
+    crown_nr0: float = 0.15        # relief is 0 where the profile normal's radial part < this ...
+    crown_nr1: float = 0.85        # ... and full above this
     # logo
     logo_height: float = 3.0
     logo_z0: float = 0.9
-    logo_depth: float = 0.4
+    logo_relief: float = 0.4      # raised letters: top at band_r + relief (= 5.2, level with pattern peaks)
     logo_repeats: int = 2
 
     @property

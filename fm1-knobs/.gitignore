@@ -2,3 +2,5 @@ __pycache__/
 .pytest_cache/
 out/*
 !out/renders/
+preview/models/
+preview/renders/

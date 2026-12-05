@@ -7,9 +7,9 @@ from kost_caps.profile import meridian
 @pytest.mark.parametrize("h", [9.5, 9.1])
 def test_meridian_spans_cap(h):
     m = meridian(CapParams(height=h), 400)
-    assert abs(m.z[0]) < 1e-9 and abs(m.r[0] - 4.65) < 1e-9
+    assert abs(m.z[0]) < 1e-9 and abs(m.r[0] - 4.5) < 1e-9
     assert abs(m.z[-1] - h) < 0.05 and m.r[-1] < 0.3
-    assert m.r.max() <= 4.95 + 1e-9
+    assert m.r.max() <= 4.8 + 1e-9
     assert (m.r + 0.87 * m.mask).max() <= 5.25
     assert np.all(np.diff(m.u) > 0)
 
@@ -18,7 +18,7 @@ def test_meridian_spans_cap(h):
 def test_band_is_smooth_and_untextured(h):
     m = meridian(CapParams(height=h), 400)
     band = (m.z >= 0.3) & (m.z <= 4.2)
-    assert np.allclose(m.r[band], 4.95)
+    assert np.allclose(m.r[band], 4.8)
     assert np.all(m.mask[m.z <= 4.2] == 0)
     assert np.all(m.s[m.z <= 4.2] == 0)
     assert m.mask.max() == pytest.approx(1.0)

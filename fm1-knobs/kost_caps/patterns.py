@@ -61,13 +61,13 @@ def _maze(nx, ny, seed=7):
     return east, north
 
 
-_NX, _CELL = 16, 1.8
+_NX, _CELL = 22, 1.3
 _NY = 8
 _EAST, _NORTH = _maze(_NX, _NY)
 
 
-def labyrinth(th, s, wall=0.45):
-    """Raised maze walls on a 16-cell grid around the cap."""
+def labyrinth(th, s, wall=0.38):
+    """Raised maze walls on a 22-cell grid around the cap."""
     gx = np.mod(th / TAU * _NX, _NX)
     gy = np.clip(s / _CELL, 0, _NY - 1e-9)
     cx, cy = np.floor(gx).astype(int) % _NX, np.floor(gy).astype(int)

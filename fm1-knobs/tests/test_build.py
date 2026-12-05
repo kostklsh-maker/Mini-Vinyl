@@ -50,28 +50,27 @@ def _stroke_points():
     return pts
 
 
-def test_logo_inside_band():
+def test_logo_is_embossed_on_band():
     m = cap("dots", 9.5)
     bare = cap("dots", 9.5, logo=False)
     for th, z in _stroke_points():
         for k in range(2):
-            pt = cyl(4.75, th + k * np.pi, z)
-            assert not m.contains(pt)[0], (th, z, k)    # engraved
-            assert bare.contains(pt)[0]
-    # band material above and below the logo is intact, all around
+            pt = cyl(5.0, th + k * np.pi, z)            # 0.2 mm above the band surface
+            assert m.contains(pt)[0], (th, z, k)        # raised letter
+            assert not bare.contains(pt)[0]
+            assert not m.contains(cyl(5.25, th + k * np.pi, z))[0]   # relief is 0.4: top at 5.2
+    # no relief above or below the logo
     for th in np.linspace(0, 2 * np.pi, 13):
-        assert m.contains(cyl(4.75, th, 0.7))[0]
-        assert m.contains(cyl(4.75, th, 4.05))[0]
-    # engraving is 0.4 deep: r 4.5 under a stroke is still solid
-    th, z = _stroke_points()[0]
-    assert m.contains(cyl(4.5, th, z))[0]
+        assert not m.contains(cyl(4.9, th, 0.7))[0]
+        assert not m.contains(cyl(4.9, th, 4.05))[0]
+        assert m.contains(cyl(4.7, th, 2.4))[0]         # band wall intact
 
 
 def test_logo_volume():
     p = CapParams()
-    removed = cap("dots", 9.5, logo=False).volume - cap("dots", 9.5).volume
-    expect = 2 * p.logo_depth * load_logo(p.logo_height).area * (p.band_r - p.logo_depth / 2) / p.band_r
-    assert removed == pytest.approx(expect, rel=0.15)
+    added = cap("dots", 9.5).volume - cap("dots", 9.5, logo=False).volume
+    expect = 2 * p.logo_relief * load_logo(p.logo_height).area * (p.band_r + p.logo_relief / 2) / p.band_r
+    assert added == pytest.approx(expect, rel=0.15)
 
 
 @pytest.mark.parametrize("bore_d", [5.95, 6.05, 6.15, 6.25])

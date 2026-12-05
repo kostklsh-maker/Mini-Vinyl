@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOST — колпачки FM-1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise parts sheet from a small synth workshop, calm and exact.
+   IDEA: a machined-parts tray: one part on the inspection stand, the rest laid out below.
+   PICTURE: the selected cap, large, rotatable in 3D on an aluminium stand.
+   COLOUR and TYPE: aluminium ground, black ink, one orange pointer; Geist 500/400.
+   LAYOUT: title, then stand + spec sheet side by side, then the 8-pattern tray. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1e21);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5b5e66,#9a9da5);--line:light-dark(#cfd1d5,#2c2e33);--acc:#ff4f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;font-weight:700;text-wrap:balance}
+h2{font-size:20px;margin:0 0 12px;font-weight:500}
+p{margin:0 0 12px;max-width:68ch}
+.lead{color:var(--mute)}
+.stage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;margin-top:24px}
+.fig{position:relative;min-height:420px;background:radial-gradient(circle at 50% 38%,var(--panel),var(--bg) 75%);border-radius:14px;border:1px solid var(--line);overflow:hidden;touch-action:none;cursor:grab}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fig:active{cursor:grabbing}
+.hint{position:absolute;left:14px;bottom:12px;font-size:13px;color:var(--mute);pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:var(--mute);pointer-events:none}.load[hidden]{display:none}
+.now{position:absolute;left:16px;top:12px;font-weight:500;font-size:20px}
+.now small{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.side{display:flex;flex-direction:column;gap:18px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button,.sw{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
+.sw{width:44px;padding:0;position:relative}
+.sw[aria-pressed=true]{outline:2px solid var(--acc);outline-offset:2px}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tray{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:14px;margin-top:8px}
+.card{font:inherit;color:inherit;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.card img{width:100%;aspect-ratio:2/1;object-fit:cover;border-radius:8px;background:#f2f2f2}
+.card b{font-weight:500}.card span{color:var(--mute);font-size:13px}
+.card[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr)}.fig{min-height:340px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<section class="band">
+  <h1>Колпачки KOST для M-Vave FM-1</h1>
+  <p class="lead">8 собственных узоров × 2 высоты. Посадка снята с оригинальных колпачков: отверстие Ø6,1 × 8 мм. Внизу гладкий поясок с выпуклым логотипом KOST, повторённым дважды по кругу.</p>
+  <div class="stage">
+    <div class="fig" id="fig">
+      <canvas id="cv" aria-label="3D-модель колпачка"></canvas>
+      <div class="now" id="now">…</div>
+      <div class="load" id="load">Загрузка модели…</div>
+      <div class="hint">Тяни — вращать, колесо или щипок — масштаб</div>
+    </div>
+    <div class="side">
+      <div>
+        <h2>Высота</h2>
+        <div class="seg" id="hseg">
+          <button data-h="H95" aria-pressed="true">9,5 мм</button>
+          <button data-h="H91" aria-pressed="false">9,1 мм</button>
+        </div>
+      </div>
+      <div>
+        <h2>Цвет пластика (примерка)</h2>
+        <div class="seg" id="cseg"></div>
+      </div>
+      <div>
+        <h2>Размеры</h2>
+        <table>
+          <tr><td>Наружный диаметр</td><td>до 10,44 мм</td></tr>
+          <tr><td>Посадочное отверстие</td><td>Ø6,10 × 8,0 мм</td></tr>
+          <tr><td>Поясок с логотипом</td><td>Ø9,6 мм, 4,2 мм</td></tr>
+          <tr><td>Логотип</td><td>3 мм, выпуклый 0,4</td></tr>
+          <tr><td>Глубина узора</td><td>0,87 мм</td></tr>
+          <tr><td>Печать</td><td>отверстием вниз, слой 0,08</td></tr>
+        </table>
+      </div>
+      <p class="note">Перед печатью набора напечатай тестовые кольца (Ø5,95 / 6,05 / 6,15 / 6,25, по числу насечек 1–4) и выбери посадку под свой принтер.</p>
+    </div>
+  </div>
+</section>
+<section class="band" style="padding-top:0">
+  <h2>Все узоры</h2>
+  <div class="tray" id="tray"></div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const COLORS=[["#c9cacc","Серый"],["#1b1b1d","Чёрный"],["#f1f0ea","Белый"],["#ff5a14","Оранжевый"],["#2d5bd7","Синий"],["#7a9a52","Оливковый"]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const st={key:null,h:"H95",color:COLORS[0][0],list:[]};
+try{const s=JSON.parse(localStorage.getItem("kostcaps")||"{}");Object.assign(st,{h:s.h||st.h,color:s.color||st.color,key:s.key||null})}catch(e){}
+const save=()=>{try{localStorage.setItem("kostcaps",JSON.stringify({h:st.h,color:st.color,key:st.key}))}catch(e){}};
+
+const fig=document.getElementById("fig"),cv=document.getElementById("cv"),load=document.getElementById("load"),now=document.getElementById("now");
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(30,1,0.1,200);
+scene.add(new THREE.HemisphereLight(0xffffff,0x303034,0.32));
+const key=new THREE.DirectionalLight(0xffffff,0.62);key.position.set(-28,18,22);scene.add(key);
+const rim=new THREE.DirectionalLight(0xffffff,0.22);rim.position.set(25,12,-20);scene.add(rim);
+const mat=new THREE.MeshStandardMaterial({color:st.color,roughness:0.55,metalness:0.0});
+const holder=new THREE.Group();scene.add(holder);
+let mesh=null,yaw=1.35,pitch=0.3,dist=38,auto=true,dirty=true;
+const cache={};
+
+function size(){const w=fig.clientWidth,h=fig.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true}
+const ro=new ResizeObserver(size);ro.observe(fig);
+
+async function getGeo(name){
+  if(cache[name])return cache[name];
+  const r=await fetch("models/"+name+".json");if(!r.ok)throw new Error(r.status);
+  const s=atob((await r.json()).b64),u8=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u8[i]=s.charCodeAt(i);
+  const buf=u8.buffer;const h=new Uint32Array(buf,0,2);
+  const v=new Float32Array(buf,8,h[0]*3),n=new Float32Array(buf,8+h[0]*12,h[0]*3),f=new Uint32Array(buf,8+h[0]*24,h[1]*3);
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(v,3));g.setAttribute("normal",new THREE.BufferAttribute(n,3));g.setIndex(new THREE.BufferAttribute(f,1));
+  g.rotateX(-Math.PI/2);g.translate(0,-4.6,0);
+  return cache[name]=g;
+}
+async function show(){
+  const it=st.list.find(x=>x.key===st.key);if(!it)return;
+  now.innerHTML=esc(it.ru)+"<small>"+esc(it.en)+" · "+(st.h==="H95"?"9,5 мм":"9,1 мм")+"</small>";
+  load.hidden=false;
+  try{const g=await getGeo(st.key+"_"+st.h);if(mesh)holder.remove(mesh);mesh=new THREE.Mesh(g,mat);holder.add(mesh);load.hidden=true}
+  catch(e){load.textContent="Не удалось загрузить модель"}
+  dirty=true;
+}
+function frame(){
+  if(auto){yaw+=0.004;dirty=true}
+  if(dirty){cam.position.set(dist*Math.cos(pitch)*Math.sin(yaw),dist*Math.sin(pitch),dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(0,-0.4,0);renderer.render(scene,cam);dirty=false}
+  requestAnimationFrame(frame);
+}
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)auto=false;
+let drag=null;const pts=new Map();
+fig.addEventListener("pointerdown",e=>{fig.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);drag=[e.clientX,e.clientY];auto=false});
+fig.addEventListener("pointermove",e=>{
+  if(!pts.has(e.pointerId))return;
+  if(pts.size===2){const [a,b]=[...pts.values()];const d0=Math.hypot(a[0]-b[0],a[1]-b[1]);pts.set(e.pointerId,[e.clientX,e.clientY]);const [c,d]=[...pts.values()];const d1=Math.hypot(c[0]-d[0],c[1]-d[1]);dist=Math.min(80,Math.max(18,dist*d0/d1));dirty=true;return}
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  yaw-=(e.clientX-drag[0])*0.01;pitch=Math.max(-1.2,Math.min(1.45,pitch+(e.clientY-drag[1])*0.01));drag=[e.clientX,e.clientY];dirty=true});
+const up=e=>{pts.delete(e.pointerId)};
+fig.addEventListener("pointerup",up);fig.addEventListener("pointercancel",up);
+fig.addEventListener("wheel",e=>{e.preventDefault();dist=Math.min(80,Math.max(18,dist*(1+e.deltaY*0.001)));dirty=true},{passive:false});
+
+function press(sel,attr,val){for(const b of document.querySelectorAll(sel))b.setAttribute("aria-pressed",String(b.dataset[attr]===val))}
+document.getElementById("hseg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.h=b.dataset.h;press("#hseg button","h",st.h);save();show()});
+const cseg=document.getElementById("cseg");
+cseg.innerHTML=COLORS.map(([c,n])=>`<button class="sw" data-c="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join("");
+cseg.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.color=b.dataset.c;mat.color.set(st.color);press("#cseg button","c",st.color);save();dirty=true});
+press("#cseg button","c",st.color);press("#hseg button","h",st.h);
+
+const tray=document.getElementById("tray");
+fetch("models/index.json").then(r=>r.json()).then(list=>{
+  st.list=list;if(!list.some(x=>x.key===st.key))st.key=list[0].key;
+  tray.innerHTML=list.map(x=>`<button class="card" data-k="${esc(x.key)}"><img src="renders/${esc(x.key)}.png" alt="${esc(x.ru)}: высоты 9,5 и 9,1 мм"><b>${esc(x.ru)}</b><span>${esc(x.en)}</span></button>`).join("");
+  press(".card","k",st.key);show();
+}).catch(()=>{load.textContent="Не удалось загрузить список моделей"});
+tray.addEventListener("click",e=>{const b=e.target.closest(".card");if(!b)return;st.key=b.dataset.k;press(".card","k",st.key);save();show();fig.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})});
+size();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

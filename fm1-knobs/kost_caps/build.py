@@ -1,4 +1,4 @@
-"""Solid cap: displaced outer surface, minus the bore, minus the wrapped logo."""
+"""Solid cap: displaced outer surface plus the raised wrapped logo, minus the bore."""
 import numpy as np
 import trimesh
 import manifold3d as mf
@@ -53,10 +53,11 @@ def _bore(p: CapParams, segments: int) -> mf.Manifold:
     return mf.Manifold.revolve(mf.CrossSection([poly]), circular_segments=segments)
 
 
-def _logo_cutters(p: CapParams) -> mf.Manifold:
+def _logo_solids(p: CapParams) -> mf.Manifold:
     logo = load_logo(p.logo_height)
     w = logo.bounds[2]
-    r_in, r_out = p.band_r - p.logo_depth, p.band_r + 0.6
+    # letters start 0.2 inside the band (solid overlap for a clean union) and stand logo_relief proud
+    r_in, r_out = p.band_r - 0.2, p.band_r + p.logo_relief
     prism = trimesh.creation.extrude_polygon(logo, 1.0)
     v, f = trimesh.remesh.subdivide_to_size(prism.vertices, prism.faces, max_edge=0.12, max_iter=20)
     out = None
@@ -76,9 +77,9 @@ def _logo_cutters(p: CapParams) -> mf.Manifold:
 
 def build_cap(pattern: str, p: CapParams, n_theta: int = 720, n_u: int = 260, logo: bool = True) -> trimesh.Trimesh:
     body = _to_manifold(_outer(pattern, p, n_theta, n_u))
-    body = body - _bore(p, n_theta // 2)
     if logo:
-        body = body - _logo_cutters(p)
+        body = body + _logo_solids(p)
+    body = body - _bore(p, n_theta // 2)
     assert body.status() == mf.Error.NoError, body.status()
     return _to_trimesh(body)
 
