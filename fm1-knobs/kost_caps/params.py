@@ -4,7 +4,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class CapParams:
-    height: float = 9.5            # 9.5 or 9.1
+    height: float = 9.5            # barrel: 9.5 or 9.1; bud: 15 or 12
+    shape: str = "barrel"          # "barrel" (rounded top) or "bud" (tiered cone with a rounded top)
     # bore (fits over the stock FM-1 knob)
     bore_d: float = 6.10
     bore_depth: float = 8.0        # opening -> flat ceiling
@@ -28,6 +29,19 @@ class CapParams:
     logo_relief: float = 0.4      # raised letters: top at band_r + relief (= 5.2, level with pattern peaks)
     logo_repeats: int = 2
 
+    # bud shape (cannabis bud: tiered cone, rounded top)
+    bud_r_max: float = 4.75       # widest tier hem (envelope) right above the band
+    bud_r_top: float = 3.0        # envelope at the start of the rounded top
+    bud_tier: float = 2.4         # tier height
+    bud_hem: float = 0.55         # rise of a tier hem; widening <= 45 deg needs hem >= its radial step
+    bud_tip: float = 2.4          # height of the rounded top (a blunt dome, not a point)
+
     @property
     def dome_h(self) -> float:
         return 3.25 if self.height >= 9.3 else 2.85
+
+
+def bud_params(height: float, **kw) -> CapParams:
+    """The bud cap: tiered cone, finer and shallower relief, smooth spot only at the very tip."""
+    return CapParams(height=height, shape="bud", amplitude=0.5, mask_r0=0.8, mask_r1=1.4,
+                     crown_nr0=0.05, crown_nr1=0.35, **kw)

@@ -10,7 +10,7 @@ import fast_simplification
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from kost_caps.params import CapParams
+from kost_caps.params import CapParams, bud_params
 from kost_caps.patterns import PATTERNS
 from kost_caps.build import build_cap, build_fit_ring
 from kost_caps.render import render
@@ -20,8 +20,10 @@ NAMES = {
     "waves": ("Волны", "Waves"), "knurl": ("Накатка", "Knurl"), "labyrinth": ("Лабиринт", "Labyrinth"),
     "wood": ("Дерево", "Wood"), "herringbone": ("Ёлочка", "Herringbone"), "honeycomb": ("Соты", "Honeycomb"),
     "flutes": ("Каннелюры", "Flutes"), "dots": ("Пупырышки", "Dots"),
+    "bud": ("Шишка", "Bud"),
 }
-HEIGHTS = {"H95": 9.5, "H91": 9.1}
+BARREL = {"H95": ("9,5 мм", CapParams(height=9.5)), "H91": ("9,1 мм", CapParams(height=9.1))}
+SIZES = {"bud": {"H150": ("15 мм", bud_params(15.0)), "H120": ("12 мм", bud_params(12.0))}}
 FIT_BORES = (5.95, 6.05, 6.15, 6.25)
 
 
@@ -48,7 +50,7 @@ def side_view(m: trimesh.Trimesh, size: int) -> np.ndarray:
     r = decimate(m, 90_000)
     # opening down, seen slightly from above, logo (theta = 0) facing the camera
     return render(np.asarray(r.vertices), np.asarray(r.faces), size=size, elev=-72, azim=-90,
-                  color=(0.78, 0.78, 0.80), scale=size / 15.0)
+                  color=(0.78, 0.78, 0.80), scale=size / 19.0)
 
 
 def label(img: np.ndarray, text: str) -> np.ndarray:
@@ -72,23 +74,25 @@ def main(argv=None):
     plate, sheet, manifest = [], [], []
     for key in keys:
         tiles = []
-        for tag, h in HEIGHTS.items():
-            m = build_cap(key, CapParams(height=h), **res)
+        sizes = SIZES.get(key, BARREL)
+        for tag, (_, params) in sizes.items():
+            m = build_cap(key, params, **res)
             assert m.is_watertight, (key, tag)
             m.export(out / f"{key}_{tag}.stl")
             write_bin(decimate(m, 60_000), prev / "models" / f"{key}_{tag}.json")
-            plate.append(m)
+            plate.append((f"{key}_{tag}", m))
             tiles.append(label(side_view(m, 360), f"{NAMES[key][1]} {tag}"))
             print(f"{key:12s} {tag}: {len(m.faces):7d} faces, volume {m.volume:6.1f} mm3", flush=True)
         row = np.hstack(tiles)
         Image.fromarray(row).save(out / "renders" / f"{key}.png")
         sheet.append(row)
-        manifest.append({"key": key, "ru": NAMES[key][0], "en": NAMES[key][1]})
+        manifest.append({"key": key, "ru": NAMES[key][0], "en": NAMES[key][1],
+                         "sizes": [{"tag": t, "label": lab} for t, (lab, _) in sizes.items()]})
     # plate: 4 columns, 14 mm pitch, opening down (as built)
     scene = trimesh.Scene()
-    for i, m in enumerate(plate):
+    for i, (name, m) in enumerate(plate):
         x, y = 14.0 * (i % 4), -14.0 * (i // 4)
-        scene.add_geometry(m, node_name=f"{keys[i // 2]}_{list(HEIGHTS)[i % 2]}",
+        scene.add_geometry(m, node_name=name,
                            transform=trimesh.transformations.translation_matrix([x, y, 0]))
     (out / "plate_caps.3mf").write_bytes(trimesh.exchange.threemf.export_3MF(scene))
     rings = [build_fit_ring(d, marks=k + 1).apply_translation([12.0 * k, 0, 0]) for k, d in enumerate(FIT_BORES)]

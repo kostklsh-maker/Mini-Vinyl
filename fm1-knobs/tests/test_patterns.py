@@ -2,13 +2,13 @@ import numpy as np
 import pytest
 from kost_caps.patterns import PATTERNS
 
-S = np.linspace(0, 8, 161)
+S = np.linspace(0, 14, 281)
 TH = np.linspace(0, 2 * np.pi, 721)
 
 
 def test_eight_patterns():
     assert set(PATTERNS) == {"waves", "knurl", "labyrinth", "wood", "herringbone",
-                             "honeycomb", "flutes", "dots"}
+                             "honeycomb", "flutes", "dots", "bud"}
 
 
 @pytest.mark.parametrize("name", sorted(PATTERNS))

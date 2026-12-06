@@ -6,10 +6,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 def test_generate_fast(tmp_path):
     out, prev = tmp_path / "out", tmp_path / "preview"
-    subprocess.run([sys.executable, str(ROOT / "generate.py"), "--fast", "--patterns", "flutes,dots",
+    subprocess.run([sys.executable, str(ROOT / "generate.py"), "--fast", "--patterns", "flutes,bud",
                     "--out", str(out), "--preview", str(prev)], check=True)
-    for pat in ("flutes", "dots"):
-        for h in ("H95", "H91"):
+    manifest = json.loads((prev / "models" / "index.json").read_text())
+    assert [m["key"] for m in manifest] == ["flutes", "bud"]
+    tags = {m["key"]: [x["tag"] for x in m["sizes"]] for m in manifest}
+    assert tags == {"flutes": ["H95", "H91"], "bud": ["H150", "H120"]}
+    for pat in ("flutes", "bud"):
+        for h in tags[pat]:
             assert (out / f"{pat}_{h}.stl").stat().st_size > 10_000
             b = base64.b64decode(json.loads((prev / "models" / f"{pat}_{h}.json").read_text())["b64"])
             nv, nf = struct.unpack("<II", b[:8])
@@ -21,5 +25,3 @@ def test_generate_fast(tmp_path):
     with zipfile.ZipFile(out / "plate_caps.3mf") as z:
         model = z.read("3D/3dmodel.model").decode()
     assert model.count("<object ") == 4
-    manifest = json.loads((prev / "models" / "index.json").read_text())
-    assert [m["key"] for m in manifest] == ["flutes", "dots"]

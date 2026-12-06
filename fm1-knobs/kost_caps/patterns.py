@@ -173,3 +173,59 @@ PATTERNS = {
     "flutes": flutes,
     "dots": dots,
 }
+
+
+# --- bud: Gray-Scott reaction-diffusion ("coral" regime) on a grid that wraps around the cap ---
+_BUD_NT, _BUD_NS = 320, 180          # cells around / along; cell ~0.09 mm at r 4.6
+_BUD_CELL = TAU * 4.6 / _BUD_NT
+_BUD_FILE = __import__("pathlib").Path(__file__).resolve().parents[1] / "assets/bud_rd.npy"
+
+
+def _gray_scott(nt=_BUD_NT, ns=_BUD_NS, steps=9000, seed=11):
+    rng = np.random.default_rng(seed)
+    u = np.ones((ns, nt))
+    v = np.zeros((ns, nt))
+    for _ in range(40):  # random seed patches
+        i, j = rng.integers(ns), rng.integers(nt)
+        u[np.ix_(np.arange(i - 2, i + 3) % ns, np.arange(j - 2, j + 3) % nt)] = 0.5
+        v[np.ix_(np.arange(i - 2, i + 3) % ns, np.arange(j - 2, j + 3) % nt)] = 0.25
+    du, dv, f, k = 0.16, 0.08, 0.0545, 0.062
+
+    def lap(a):
+        return np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1) - 4 * a
+
+    for _ in range(steps):
+        uvv = u * v * v
+        u += du * lap(u) - uvv + f * (1 - u)
+        v += dv * lap(v) + uvv - (f + k) * v
+    v = (v - v.min()) / (v.max() - v.min())
+    return v.astype(np.float32)
+
+
+def _bud_map():
+    if not _BUD_FILE.exists():
+        np.save(_BUD_FILE, _gray_scott())
+    return np.load(_BUD_FILE)
+
+
+_BUD = None
+
+
+def bud(th, s):
+    """Crinkly, coral-like bud surface: labyrinth of curled ridges from a reaction-diffusion simulation."""
+    global _BUD
+    if _BUD is None:
+        _BUD = _bud_map()
+    th, s = np.broadcast_arrays(th, s)
+    x = np.mod(th / TAU * _BUD_NT, _BUD_NT)
+    y = np.clip(s / _BUD_CELL, 0, _BUD_NS - 1.001)
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = x - x0, y - y0
+    x1, y1 = (x0 + 1) % _BUD_NT, y0 + 1
+    m = _BUD
+    val = (m[y0, x0] * (1 - fx) * (1 - fy) + m[y0, x1] * fx * (1 - fy)
+           + m[y1, x0] * (1 - fx) * fy + m[y1, x1] * fx * fy)
+    return np.clip(val, 0.0, 1.0)
+
+
+PATTERNS["bud"] = bud

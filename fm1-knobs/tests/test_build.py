@@ -1,7 +1,7 @@
 import functools
 import numpy as np
 import pytest
-from kost_caps.params import CapParams
+from kost_caps.params import CapParams, bud_params
 from kost_caps.patterns import PATTERNS
 from kost_caps.logo import load_logo
 from kost_caps.build import build_cap, build_fit_ring
@@ -12,6 +12,14 @@ FAST = dict(n_theta=360, n_u=140)
 @functools.lru_cache(None)
 def cap(pattern, h, logo=True):
     return build_cap(pattern, CapParams(height=h), logo=logo, **FAST)
+
+
+@pytest.mark.parametrize("h", [15.0, 12.0])
+def test_bud_cap_watertight(h):
+    m = build_cap("bud", bud_params(h), **FAST)
+    assert m.is_watertight and m.volume > 0
+    assert abs(m.bounds[1, 2] - h) < 0.02
+    assert np.hypot(m.vertices[:, 0], m.vertices[:, 1]).max() <= 5.25
 
 
 def cyl(r, theta, z):
