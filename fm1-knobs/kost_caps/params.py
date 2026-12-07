@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class CapParams:
-    height: float = 9.5            # barrel: 9.5 or 9.1; bud: 15 or 12
-    shape: str = "barrel"          # "barrel" (rounded top) or "bud" (tiered cone with a rounded top)
+    height: float = 9.5            # barrel: 9.5 or 9.1; bud: 20.5 or 16
+    shape: str = "barrel"          # "barrel" (rounded top) or "bud" (cannabis bud from the reference photo)
     # bore (fits over the stock FM-1 knob)
     bore_d: float = 6.10
     bore_depth: float = 8.0        # opening -> flat ceiling
@@ -29,12 +29,13 @@ class CapParams:
     logo_relief: float = 0.4      # raised letters: top at band_r + relief (= 5.2, level with pattern peaks)
     logo_repeats: int = 2
 
-    # bud shape (cannabis bud: tiered cone, rounded top)
-    bud_r_max: float = 4.75       # widest tier hem (envelope) right above the band
-    bud_r_top: float = 3.0        # envelope at the start of the rounded top
-    bud_tier: float = 2.4         # tier height
-    bud_hem: float = 0.55         # rise of a tier hem; widening <= 45 deg needs hem >= its radial step
-    bud_tip: float = 2.4          # height of the rounded top (a blunt dome, not a point)
+    # bud shape: outline of the owner's reference photo (assets/bud_silhouette.json), 3D relief
+    bud_outer: float = 5.22       # widest point of the outline, relief included (= pattern peaks)
+    bud_relief: float = 0.85      # height of the bud clusters at full scale
+    bud_gap: float = 1.25         # core sits this many 'reliefs' inside the photo outline (clusters,
+                                  # pods, leaves and pistils together reach the outline)
+    bud_top: float = 0.0          # z where the core ends at the tip; 0 -> auto (build fits the height)
+    bud_seed: int = 7
 
     @property
     def dome_h(self) -> float:
@@ -42,6 +43,6 @@ class CapParams:
 
 
 def bud_params(height: float, **kw) -> CapParams:
-    """The bud cap: tiered cone, finer and shallower relief, smooth spot only at the very tip."""
-    return CapParams(height=height, shape="bud", amplitude=0.5, mask_r0=0.8, mask_r1=1.4,
-                     crown_nr0=0.05, crown_nr1=0.35, **kw)
+    """The bud cap: relief comes from kost_caps.bud, mask only keeps it off the band."""
+    return CapParams(height=height, shape="bud", amplitude=1.2, blend=0.9, mask_r0=0.0, mask_r1=0.3,
+                     crown_nr0=-3.0, crown_nr1=-2.0, **kw)

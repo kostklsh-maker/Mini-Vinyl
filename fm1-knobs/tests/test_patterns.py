@@ -8,7 +8,7 @@ TH = np.linspace(0, 2 * np.pi, 721)
 
 def test_eight_patterns():
     assert set(PATTERNS) == {"waves", "knurl", "labyrinth", "wood", "herringbone",
-                             "honeycomb", "flutes", "dots", "bud"}
+                             "honeycomb", "flutes", "dots"}
 
 
 @pytest.mark.parametrize("name", sorted(PATTERNS))

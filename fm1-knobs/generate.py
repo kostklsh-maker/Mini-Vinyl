@@ -11,7 +11,6 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from kost_caps.params import CapParams, bud_params
-from kost_caps.patterns import PATTERNS
 from kost_caps.build import build_cap, build_fit_ring
 from kost_caps.render import render
 
@@ -23,7 +22,8 @@ NAMES = {
     "bud": ("Шишка", "Bud"),
 }
 BARREL = {"H95": ("9,5 мм", CapParams(height=9.5)), "H91": ("9,1 мм", CapParams(height=9.1))}
-SIZES = {"bud": {"H150": ("15 мм", bud_params(15.0)), "H120": ("12 мм", bud_params(12.0))}}
+# the bud: 20.5 mm keeps the photo's proportions (Ø10.4); 16 mm is the same bud, squatter
+SIZES = {"bud": {"H205": ("20,5 мм", bud_params(20.5)), "H160": ("16 мм", bud_params(16.0))}}
 FIT_BORES = (5.95, 6.05, 6.15, 6.25)
 
 
@@ -50,7 +50,7 @@ def side_view(m: trimesh.Trimesh, size: int) -> np.ndarray:
     r = decimate(m, 90_000)
     # opening down, seen slightly from above, logo (theta = 0) facing the camera
     return render(np.asarray(r.vertices), np.asarray(r.faces), size=size, elev=-72, azim=-90,
-                  color=(0.78, 0.78, 0.80), scale=size / 19.0)
+                  color=(0.78, 0.78, 0.80), scale=size / max(19.0, m.bounds[1, 2] + 4.0))
 
 
 def label(img: np.ndarray, text: str) -> np.ndarray:
@@ -64,7 +64,7 @@ def main(argv=None):
     ap.add_argument("--out", default=str(HERE / "out"))
     ap.add_argument("--preview", default=str(HERE / "preview"))
     ap.add_argument("--fast", action="store_true")
-    ap.add_argument("--patterns", default=",".join(PATTERNS))
+    ap.add_argument("--patterns", default=",".join(NAMES))   # every cap type, the bud included
     a = ap.parse_args(argv)
     out, prev = pathlib.Path(a.out), pathlib.Path(a.preview)
     (out / "renders").mkdir(parents=True, exist_ok=True)
@@ -76,10 +76,12 @@ def main(argv=None):
         tiles = []
         sizes = SIZES.get(key, BARREL)
         for tag, (_, params) in sizes.items():
-            m = build_cap(key, params, **res)
+            # the bud is twice as tall along its profile and has finer detail
+            m = build_cap(key, params, **(dict(res, n_u=2 * res["n_u"]) if params.shape == "bud" else res))
             assert m.is_watertight, (key, tag)
             m.export(out / f"{key}_{tag}.stl")
-            write_bin(decimate(m, 60_000), prev / "models" / f"{key}_{tag}.json")
+            # the bud has much finer relief (pods, pistils): it keeps more of its faces in the preview
+            write_bin(decimate(m, 160_000 if params.shape == "bud" else 60_000), prev / "models" / f"{key}_{tag}.json")
             plate.append((f"{key}_{tag}", m))
             tiles.append(label(side_view(m, 360), f"{NAMES[key][1]} {tag}"))
             print(f"{key:12s} {tag}: {len(m.faces):7d} faces, volume {m.volume:6.1f} mm3", flush=True)

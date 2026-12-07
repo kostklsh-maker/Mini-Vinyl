@@ -6,6 +6,7 @@ from .params import CapParams
 from .profile import meridian
 from .patterns import PATTERNS
 from .logo import load_logo
+from .bud import bud_surface
 
 
 def _to_manifold(m: trimesh.Trimesh) -> mf.Manifold:
@@ -19,13 +20,17 @@ def _to_trimesh(m: mf.Manifold) -> trimesh.Trimesh:
 
 
 def _outer(pattern: str, p: CapParams, n_theta: int, n_u: int) -> trimesh.Trimesh:
-    m = meridian(p, n_u)
-    th = np.linspace(0, 2 * np.pi, n_theta, endpoint=False)
-    T, _ = np.meshgrid(th, m.u, indexing="ij")             # (n_theta, n_u)
-    S = np.broadcast_to(m.s, T.shape)
-    d = p.amplitude * m.mask * PATTERNS[pattern](T, S)
-    R = m.r + d * m.nr
-    Z = m.z + d * m.nz
+    if p.shape == "bud":
+        R, Z, m, th = bud_surface(p, n_theta, n_u)
+        T, _ = np.meshgrid(th, m.u, indexing="ij")
+    else:
+        m = meridian(p, n_u)
+        th = np.linspace(0, 2 * np.pi, n_theta, endpoint=False)
+        T, _ = np.meshgrid(th, m.u, indexing="ij")             # (n_theta, n_u)
+        S = np.broadcast_to(m.s, T.shape)
+        d = p.amplitude * m.mask * PATTERNS[pattern](T, S)
+        R = m.r + d * m.nr
+        Z = m.z + d * m.nz
     grid = np.stack([R * np.cos(T), R * np.sin(T), Z], axis=-1).reshape(-1, 3)
     nu = len(m.u)
     idx = np.arange(n_theta * nu).reshape(n_theta, nu)
@@ -35,7 +40,7 @@ def _outer(pattern: str, p: CapParams, n_theta: int, n_u: int) -> trimesh.Trimes
     faces = [quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]
     bottom = len(grid)
     top = bottom + 1
-    verts = np.vstack([grid, [[0, 0, 0], [0, 0, m.z[-1]]]])
+    verts = np.vstack([grid, [[0, 0, 0], [0, 0, Z[:, -1].mean()]]])
     ring0, ringN = idx[:, 0], idx[:, -1]
     faces.append(np.stack([np.full(n_theta, bottom), np.roll(ring0, -1), ring0], axis=-1))
     faces.append(np.stack([np.full(n_theta, top), ringN, np.roll(ringN, -1)], axis=-1))

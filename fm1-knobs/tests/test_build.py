@@ -14,7 +14,7 @@ def cap(pattern, h, logo=True):
     return build_cap(pattern, CapParams(height=h), logo=logo, **FAST)
 
 
-@pytest.mark.parametrize("h", [15.0, 12.0])
+@pytest.mark.parametrize("h", [20.5, 16.0])
 def test_bud_cap_watertight(h):
     m = build_cap("bud", bud_params(h), **FAST)
     assert m.is_watertight and m.volume > 0

@@ -27,50 +27,54 @@ def _min_wall_r(p: CapParams, z):
     return np.where(z <= p.bore_depth + 1.0, ramp, 0.0)
 
 
+_SIL = None
+
+
+def bud_outline(t):
+    """Outline of the reference photo: half-width (1 = widest) at t (0 = bottom of the bud, 1 = tip)."""
+    global _SIL
+    if _SIL is None:
+        import json
+        from pathlib import Path
+        _SIL = json.loads((Path(__file__).resolve().parents[1] / "assets/bud_silhouette.json").read_text())
+    return np.interp(t, _SIL["t"], _SIL["w"])
+
+
+def bud_scale(p: CapParams, R_ph):
+    """Relief scale 0.3..1: the narrow tip gets smaller, shallower clusters."""
+    return np.clip(R_ph / 3.0, 0.3, 1.0)
+
+
+def bud_top(p: CapParams) -> float:
+    return p.bud_top if p.bud_top > 0 else p.height - 0.6
+
+
 def _bud_profile(p: CapParams, z0: float):
-    """Tiered cone from z0 to the tip: each tier widens fast (<= 45 deg) at its hem, then narrows slowly."""
-    H = p.height
-    z_tip = H - p.bud_tip
-    z = np.linspace(z0, z_tip, 3000)
-    env = p.bud_r_max + (p.bud_r_top - p.bud_r_max) * (z - z0) / (z_tip - z0)
+    """Core of the bud: photo outline (outer, widest = bud_outer) minus the typical relief,
+    never thinner than the wall over the bore. Returns (r, z) up to the tip (r = pole_r)."""
+    z_top = bud_top(p)
+    z = np.linspace(z0, z_top, 3000)
+    R_ph = p.bud_outer * bud_outline((z - z0) / (z_top - z0))
     floor = _min_wall_r(p, z)
-    narrow = np.maximum(0.7 * env, floor)
-    wide = np.maximum(env, narrow + 0.35)
-    n = max(3, int(round((z_tip - z0) / p.bud_tier)))
-    t = np.minimum((z - z0) / (z_tip - z0) * n, n - 1e-9)
-    f = t - np.floor(t)                         # position inside the tier, 0 at its bottom
-    hem = p.bud_hem / ((z_tip - z0) / n)       # hem as a fraction of the tier
-    w = np.where(f < hem, _smoothstep(f / hem), 1 - (f - hem) / (1 - hem))
-    w[(t >= n - 1) & (f >= hem)] = 1.0          # the last tier stays full and rolls into the dome
-    r = narrow + (wide - narrow) * w
-    # limit widening to 45 deg going up (printable tier undersides)
-    for i in range(1, len(r)):
-        r[i] = min(r[i], r[i - 1] + (z[i] - z[i - 1]))
-    # round the hem corners: a sharp corner fans the relief out into a smooth fin
-    sig = 0.2 / (z[1] - z[0])
+    r = np.maximum(R_ph - p.bud_gap * p.bud_relief * bud_scale(p, R_ph), floor + 0.1)
+    sig = 0.3 / (z[1] - z[0])                  # no corners: relief along normals would fan out there
     kz = np.arange(-int(3 * sig), int(3 * sig) + 1)
     ker = np.exp(-0.5 * (kz / sig) ** 2)
     ker /= ker.sum()
     r = np.convolve(np.pad(r, len(kz) // 2, mode="edge"), ker, mode="valid")
     r = np.maximum(r, floor)
-    # rounded top: quarter ellipse from the last radius to the pole
-    phi = np.linspace(0, np.pi / 2, 400)[1:]
-    rt = r[-1] * np.cos(phi)
-    zt = z_tip + p.bud_tip * np.sin(phi)
-    keep = rt >= p.pole_r
-    return list(zip(r, z)) + list(zip(rt[keep], zt[keep]))
+    end = np.argmax(r < p.pole_r) if (r < p.pole_r).any() else len(r)
+    return list(zip(r[:end], z[:end]))
 
 
 def _dense_profile(p: CapParams):
     if p.shape == "bud":
         pts = [(p.band_r - p.edge_chamfer, 0.0), (p.band_r, p.edge_chamfer), (p.band_r, p.band_top)]
-        z0 = p.band_top + p.blend
-        r0 = max(p.base_r, float(_min_wall_r(p, np.array(z0))))
-        t = np.linspace(0, 1, 60)[1:]
-        pts += list(zip(p.band_r + (r0 - p.band_r) * _smoothstep(t), p.band_top + p.blend * t))
+        z0 = p.band_top + 0.3
         body = _bud_profile(p, z0)
-        # join: the first tier starts from r0 and may widen at most 45 deg
-        return np.array(pts + body[1:])
+        t = np.linspace(0, 1, 60)[1:-1]
+        pts += list(zip(p.band_r + (body[0][0] - p.band_r) * _smoothstep(t), p.band_top + 0.3 * t))
+        return np.array(pts + body)
     zs = p.height - p.dome_h
     pts = [(p.band_r - p.edge_chamfer, 0.0), (p.band_r, p.edge_chamfer), (p.band_r, p.band_top)]
     t = np.linspace(0, 1, 60)[1:]
@@ -116,6 +120,8 @@ def meridian(p: CapParams, n: int) -> Meridian:
     # leaves a smooth crown on top
     mask *= _smoothstep((nr - p.crown_nr0) / (p.crown_nr1 - p.crown_nr0))
     mask[z <= p.band_top] = 0.0
+    if p.shape == "bud":                       # the bud's relief is 3D (kost_caps.bud)
+        return Meridian(r, z, nr, nz, u, s, mask)
     # trim any relief that would still stick out above the nominal height (round bud top):
     # x = room left / relief; x >= 1 keeps the mask, below 1 it shrinks to x*smoothstep(x) <= x
     lift = p.amplitude * mask * np.clip(nz, 0, None)
