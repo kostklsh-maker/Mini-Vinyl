@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from kost_caps.params import CapParams, bud_params
 from kost_caps.build import build_cap, build_fit_ring
+from kost_caps.threemf import write_3mf
 from kost_caps.render import render
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -82,7 +83,7 @@ def main(argv=None):
             m.export(out / f"{key}_{tag}.stl")
             # the bud has much finer relief (pods, pistils): it keeps more of its faces in the preview
             write_bin(decimate(m, 160_000 if params.shape == "bud" else 60_000), prev / "models" / f"{key}_{tag}.json")
-            plate.append((f"{key}_{tag}", m))
+            plate.append((f"{NAMES[key][0]} {sizes[tag][0]}", m))
             tiles.append(label(side_view(m, 360), f"{NAMES[key][1]} {tag}"))
             print(f"{key:12s} {tag}: {len(m.faces):7d} faces, volume {m.volume:6.1f} mm3", flush=True)
         row = np.hstack(tiles)
@@ -90,15 +91,15 @@ def main(argv=None):
         sheet.append(row)
         manifest.append({"key": key, "ru": NAMES[key][0], "en": NAMES[key][1],
                          "sizes": [{"tag": t, "label": lab} for t, (lab, _) in sizes.items()]})
-    # plate: 4 columns, 14 mm pitch, opening down (as built)
-    scene = trimesh.Scene()
-    for i, (name, m) in enumerate(plate):
-        x, y = 14.0 * (i % 4), -14.0 * (i // 4)
-        scene.add_geometry(m, node_name=name,
-                           transform=trimesh.transformations.translation_matrix([x, y, 0]))
-    (out / "plate_caps.3mf").write_bytes(trimesh.exchange.threemf.export_3MF(scene))
-    rings = [build_fit_ring(d, marks=k + 1).apply_translation([12.0 * k, 0, 0]) for k, d in enumerate(FIT_BORES)]
-    trimesh.util.concatenate(rings).export(out / "fit_rings.stl")
+    # plate: 6 columns, 14 mm pitch, opening down (as built); objects named "Волны 9,5 мм" etc.
+    write_3mf(out / "plate_caps.3mf",
+              [(name, m, (14.0 * (i % 6), -14.0 * (i // 6))) for i, (name, m) in enumerate(plate)])
+    rings = [build_fit_ring(d, marks=k + 1) for k, d in enumerate(FIT_BORES)]
+    trimesh.util.concatenate([r.copy().apply_translation([12.0 * k, 0, 0]) for k, r in enumerate(rings)]).export(
+        out / "fit_rings.stl")
+    write_3mf(out / "fit_rings.3mf",
+              [(f"Кольцо Ø{str(d).replace('.', ',')} ({k + 1} насеч.)", r, (12.0 * k, 0.0))
+               for k, (d, r) in enumerate(zip(FIT_BORES, rings))])
     # contact sheet: two patterns per row
     pad = [np.full_like(sheet[0], 255)] if len(sheet) % 2 else []
     rows = sheet + pad

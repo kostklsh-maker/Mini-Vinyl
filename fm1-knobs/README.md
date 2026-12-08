@@ -9,7 +9,8 @@
 ## Запуск
 
     pip install numpy scipy shapely trimesh manifold3d mapbox_earcut fast_simplification networkx rtree pillow pytest
-    python generate.py           # ~3 мин: out/*.stl, out/plate_caps.3mf, out/fit_rings.stl, renders, preview/models
+    python generate.py           # ~3 мин: out/*.stl, out/plate_caps.3mf, out/fit_rings.{stl,3mf}, renders, preview/models
+    python tools/make_print_pack.py DIR   # архивы на печать: KOST_FM1_print_Bambu.zip (3MF) и ..._STL.zip
     python -m pytest -q tests/   # 70 тестов
 
 Параметры (диаметр отверстия, высота и выступ логотипа, глубина узора) — в `kost_caps/params.py`.

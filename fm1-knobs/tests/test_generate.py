@@ -1,5 +1,6 @@
 import base64, json, struct, subprocess, sys, zipfile, pathlib
 import numpy as np
+from kost_caps.threemf import read_names
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -23,6 +24,13 @@ def test_generate_fast(tmp_path):
             assert np.allclose(np.linalg.norm(n, axis=1), 1, atol=1e-3)
         assert (out / "renders" / f"{pat}.png").exists()
     assert (out / "fit_rings.stl").exists()
-    with zipfile.ZipFile(out / "plate_caps.3mf") as z:
-        model = z.read("3D/3dmodel.model").decode()
-    assert model.count("<object ") == 4
+    assert read_names(out / "plate_caps.3mf") == ["Каннелюры 9,5 мм", "Каннелюры 9,1 мм",
+                                                  "Шишка 20,5 мм", "Шишка 16 мм"]
+    assert len(read_names(out / "fit_rings.3mf")) == 4
+    # the 3MF holds the same watertight meshes as the STLs
+    import trimesh
+    scene = trimesh.load(out / "plate_caps.3mf")
+    meshes = list(scene.geometry.values())
+    assert len(meshes) == 4 and all(m.is_watertight for m in meshes)
+    stl = trimesh.load(out / "bud_H160.stl")
+    assert any(abs(m.volume - stl.volume) < 0.01 for m in meshes)
