@@ -19,3 +19,17 @@ so they are not stored here. Run the tools on your own copy of that 3MF.
   "KOST logo" on filament 3, sets filament 3 to red (#D6002F), moves the lid 25 mm forward
   and puts the plate-1 prime tower behind it. Everything else in the project is unchanged.
 - `logo_vec.py` traces the red pixels of the logo image into polygons.
+
+## Single colour, Bambu Lab A1
+
+    python3 tools/make_case_a1.py case.3mf lid_body.stl <BambuStudio>/resources/profiles/BBL KOST_FM1_case_A1.3mf
+
+- The lid keeps the logo as a 0.64 mm engraving (`lid_body.stl`); there is no separate logo part.
+- `a1_settings.py` rebuilds `project_settings.config` from Bambu Studio's stock profiles
+  (inheritance and `include` templates resolved): printer "Bambu Lab A1 0.4 nozzle",
+  process "0.20mm Standard @BBL A1" plus the designer's own process changes
+  (`different_settings_to_system`), one filament "Generic PETG @BBL A1".
+  Run against the A1 mini profiles it reproduces the original project's settings,
+  start G-code included.
+- Both parts are moved to the centre of the 256 mm plates (plate 1 lid, plate 2 bottom).
+- `view.py` renders a mesh from any direction for a quick visual check.
