@@ -33,3 +33,16 @@ so they are not stored here. Run the tools on your own copy of that 3MF.
   start G-code included.
 - Both parts are moved to the centre of the 256 mm plates (plate 1 lid, plate 2 bottom).
 - `view.py` renders a mesh from any direction for a quick visual check.
+
+## Sci-fi hull surface
+
+    python3 tools/make_lid_scifi.py lid_body.stl lid_body.stl.pkl lid_scifi.stl
+    python3 tools/make_case_a1.py case.3mf lid_scifi.stl <BambuStudio>/resources/profiles/BBL KOST_FM1_case_A1_scifi.3mf
+    python3 tools/scifi_2d.py lid_body.stl.pkl layout.png      # flat layout preview
+
+`scifi.py` lays out spacecraft-style detailing around the logo, mirrored left/right:
+a medallion ring with dial ticks, panel lines with 45-degree kinks, a border panel line
+with rivets, a vent grille pod, a turbine port with radial fins, a conduit, and a hatch
+with warning stripes and an access port. The lid prints face down, so every feature
+is a recess (0.32 / 0.48 / 0.64 mm = 2 / 3 / 4 layers) and narrow (0.7-1.2 mm, the
+hub 4.8 mm), so the recess floors bridge cleanly.
