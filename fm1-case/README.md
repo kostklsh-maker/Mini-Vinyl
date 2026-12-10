@@ -46,3 +46,14 @@ with rivets, a vent grille pod, a turbine port with radial fins, a conduit, and 
 with warning stripes and an access port. The lid prints face down, so every feature
 is a recess (0.32 / 0.48 / 0.64 mm = 2 / 3 / 4 layers) and narrow (0.7-1.2 mm, the
 hub 4.8 mm), so the recess floors bridge cleanly.
+
+## Faceted variant (current)
+
+    python3 tools/make_lid_scifi.py lid_body.stl lid_body.stl.pkl lid_facets.stl facets 11
+    python3 tools/design_2d.py lid_body.stl.pkl layout.png facets 11   # flat preview of a seed
+
+`facets.py` is generative: orbit rings with broken arcs and "satellites" around the logo,
+and on each wing a jittered triangulation merged into irregular crystal plates (left wing
+mirrored). Each plate is left plain or gets heat-sink fins along its longest edge, an inset
+frame, or a node. Change the seed for another composition. Depths are cut as nested
+prisms so recesses of different depths never touch side by side.
