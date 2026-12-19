@@ -7,7 +7,7 @@ class CapParams:
     height: float = 9.5            # barrel: 9.5 or 9.1; bud: 20.5 or 16
     shape: str = "barrel"          # "barrel" (rounded top) or "bud" (cannabis bud from the reference photo)
     # bore (fits over the stock FM-1 knob)
-    bore_d: float = 6.10
+    bore_d: float = 6.30          # tested on the owner's A1: a 6.25 ring sits snug over 4.2 mm; full 8 mm depth needs +0.05
     bore_depth: float = 8.0        # opening -> flat ceiling
     bore_tip: float = 0.4          # 45 deg cone at the ceiling: r shrinks by this much
     bore_chamfer: float = 0.5      # entry chamfer, 45 deg
