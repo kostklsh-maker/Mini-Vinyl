@@ -103,7 +103,12 @@
     let place = null;
     for (const r of PLACE_RULES) if (r.re.test(t)) { place = r.place; break; }
 
-    if (isRoutine && !place) trigger = { type: 'routine', routine: 'walk', place: 'home', leadMin: 10 };
+    if (isRoutine && !place) {
+      trigger = { type: 'routine', routine: 'walk', place: 'home', leadMin: 10 };
+      // «перед вечерней прогулкой» — только прогулки после 16:30, «утренней» — до полудня
+      const part = /утренн/.test(t) ? 'morning' : /дневн/.test(t) ? 'day' : /вечерн/.test(t) ? 'evening' : null;
+      if (part) trigger.part = part;
+    }
     else if (isLeave) trigger = { type: 'leave', place: place || 'home' };
     else if (place) trigger = { type: 'arrive', place, dwellSec: 60 };
     if (time) trigger = trigger.type === 'none' ? { type: 'time', at: time.at } : Object.assign(trigger, { notBefore: time.at });
@@ -155,7 +160,7 @@
       case 'arrive': s = 'Когда буду ' + p.where.replace(/^у /, 'у ') + ' (через ' + (tr.dwellSec || 60) + ' с после прихода)'; if (tr.place === 'home') s = 'Когда приду домой — через минуту после прихода'; break;
       case 'leave': s = 'Когда буду выходить: ' + p.name.toLowerCase(); if (tr.place === 'home') s = 'Когда буду выходить из дома'; break;
       case 'time': s = f(tr.at); break;
-      case 'routine': s = 'За ' + tr.leadMin + ' мин до обычного выхода на прогулку'; break;
+      case 'routine': s = 'За ' + tr.leadMin + ' мин до обычного выхода на ' + ({ morning: 'утреннюю ', day: 'дневную ', evening: 'вечернюю ' }[tr.part] || '') + 'прогулку'; break;
       default: s = 'Без напоминания (просто заметка)';
     }
     if (tr.notBefore && tr.type !== 'time') s += ', не раньше ' + f(tr.notBefore);
@@ -187,10 +192,14 @@
       });
   }
 
-  function nextRoutineDeparture(slots, now) {
+  // type — тип дня («после ночной», «перед ночной», «выходной»…): при сменном графике
+  // распорядок зависит от него, а не от дня недели. Слоты без type подходят любому дню.
+  const PARTS = { morning: [0, 720], day: [660, 1020], evening: [990, 1440] };
+  function nextRoutineDeparture(slots, now, type, part) {
     const d = new Date(now);
     const minNow = d.getHours() * 60 + d.getMinutes();
-    const cand = slots.map(s => ({ s, delta: s.median - s.spread - minNow })).filter(x => x.delta > -30).sort((a, b) => a.delta - b.delta)[0];
+    const rng = PARTS[part];
+    const cand = slots.filter(s => (!type || !s.type || s.type === type) && (!rng || (s.median >= rng[0] && s.median < rng[1]))).map(s => ({ s, delta: s.median - s.spread - minNow })).filter(x => x.delta > -30).sort((a, b) => a.delta - b.delta)[0];
     if (!cand) return null;
     const at = new Date(now); at.setHours(0, 0, 0, 0);
     return { slot: cand.s, at: at.getTime() + (cand.s.median - cand.s.spread) * MIN };
@@ -211,6 +220,8 @@
       }, opts.cfg || {});
       this.notes = [];
       this.routine = [];
+      this.dayType = opts.dayType || (() => null);   // () => тип текущего дня
+      this.isQuiet = opts.isQuiet || null;           // (now) => true, если человек спит
       this.sig = { gpsPlace: null, gpsAcc: 30, ssid: null, activity: 'still' };
       this.presence = {};      // place -> {state:'away'|'arriving'|'here'|'leaving', since, conf}
       for (const id in PLACES) this.presence[id] = { state: 'away', since: 0, conf: 0 };
@@ -229,9 +240,13 @@
       if (this.sig.gpsPlace === place) c = Math.max(c, this.sig.gpsAcc <= 30 ? 0.8 : this.sig.gpsAcc <= 100 ? 0.6 : 0.35);
       if (p.ssid && this.sig.ssid === p.ssid) c = Math.max(c, 0.95);
       if (c > 0 && this.sig.gpsPlace === place && p.ssid && this.sig.ssid === p.ssid) c = 0.99;
-      if (this.sig.activity === 'in_vehicle') c *= 0.4;  // проезжаем мимо — не считаем
+      // проезжаем мимо — не считаем; но если телефон уже поймал Wi-Fi этого места, мы точно внутри
+      // (распознавание активности часто «залипает» на «едет» ещё несколько минут после поездки)
+      if (this.sig.activity === 'in_vehicle' && !this.onWifi(place)) c *= 0.4;
       return Math.round(c * 100) / 100;
     }
+
+    onWifi(place) { const p = PLACES[place]; return !!(p && p.ssid && this.sig.ssid === p.ssid); }
 
     signal(s) {
       if (s.type === 'gps') {
@@ -282,6 +297,7 @@
     isHere(id) { const s = this.presence[id].state; return s === 'here'; }
 
     quiet(now) {
+      if (this.isQuiet) return this.isQuiet(now);
       const h = new Date(now).getHours();
       return this.cfg.quietFrom > this.cfg.quietTo ? (h >= this.cfg.quietFrom || h < this.cfg.quietTo) : (h >= this.cfg.quietFrom && h < this.cfg.quietTo);
     }
@@ -300,7 +316,7 @@
           const pr = this.presence[tr.place];
           const dwell = (tr.dwellSec || 60) * 1000;
           // напоминаем только о приходах ПОСЛЕ создания заметки, и только если человек задержался
-          if (pr.state === 'here' && pr.arrivedAt >= n.created - 1 && now - pr.arrivedAt >= dwell && this.sig.activity !== 'in_vehicle') {
+          if (pr.state === 'here' && pr.arrivedAt >= n.created - 1 && now - pr.arrivedAt >= dwell && (this.sig.activity !== 'in_vehicle' || this.onWifi(tr.place))) {
             due.push({ n, why: 'Вы ' + PLACES[tr.place].where + ' уже ' + Math.round((now - pr.arrivedAt) / 1000) + ' с' });
           } else if (pr.state === 'here' && pr.arrivedAt >= n.created - 1 && !n._waitLogged) {
             n._waitLogged = pr.arrivedAt;
@@ -308,9 +324,11 @@
           }
         }
         if (tr.type === 'routine') {
-          const nx = nextRoutineDeparture(this.routine, now);
+          const nx = nextRoutineDeparture(this.routine, now, this.dayType(now), tr.part);
           if (nx && now >= nx.at - tr.leadMin * MIN && now < nx.at + 30 * MIN) {
-            if (this.isHere('home')) due.push({ n, why: 'Обычно в ' + nx.slot.hm + ' вы выходите на прогулку' });
+            // та же пауза 60 с после прихода, что и у «когда приду»: тогда обе заметки уходят одним уведомлением
+            const home = this.presence.home;
+            if (this.isHere('home') && now - home.arrivedAt >= 60 * 1000) due.push({ n, why: 'Обычно в ' + nx.slot.hm + ' вы выходите на прогулку' });
             else if (!n._routineMissLogged) { n._routineMissLogged = true; this.log('wait', '«' + n.title + '»: время прогулки, но вы не дома — напомню, когда вернётесь'); }
           }
         }
@@ -339,9 +357,9 @@
         // Подтягиваем «скоро понадобится»: если через 15 минут сработает заметка-распорядок для этого места,
         // показываем её сейчас вместе с остальными, чтобы не беспокоить дважды
         if (key !== 'time' && this.isHere(key)) {
-          const nx = nextRoutineDeparture(this.routine, now);
           for (const n of this.pending()) {
             if (n.trigger.type !== 'routine' || n.trigger.place !== key || groups[key].some(d => d.n === n)) continue;
+            const nx = nextRoutineDeparture(this.routine, now, this.dayType(now), n.trigger.part);
             if (nx && nx.at - n.trigger.leadMin * MIN - now <= 15 * MIN && nx.at - now > -30 * MIN) {
               groups[key].push({ n, why: '' });
               this.log('wait', '«' + n.title + '» понадобится в ближайшие 15 минут — присоединяю к этому уведомлению');

@@ -125,6 +125,38 @@ select{min-height:44px;border-radius:12px;border:1px solid var(--line);backgroun
 .key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-top:10px}
 .key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
 .slot{border-left:4px solid var(--teal);padding:4px 0 4px 14px;margin-bottom:18px}
+.trow.real{grid-template-columns:112px minmax(0,1fr);height:24px;cursor:pointer;border-radius:6px}
+.trow.real:hover .track,.trow.real[aria-pressed=true] .track{outline:2px solid var(--coral);outline-offset:1px}
+.trow.real span b{font-weight:600;color:var(--ink)}
+.axis.real{grid-template-columns:112px minmax(0,1fr)}
+.track b{position:absolute;bottom:-5px;width:7px;height:7px;margin-left:-3px;border-radius:50%;background:var(--coral);border:1px solid var(--bg)}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 6px}
+.stat div{background:var(--panel);border-radius:14px;padding:12px 14px}
+.stat strong{font:600 26px Unbounded,system-ui,sans-serif;display:block}
+.slotgrp{margin-bottom:14px}
+.slotgrp h3{font-size:15px;margin:0 0 6px}
+.slotgrp .slot{margin-bottom:8px}
+.slotgrp .slot strong{font-size:26px}
+.play{margin-top:26px;border-top:1px solid var(--line);padding-top:20px}
+.play .ph{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.play .ph h3{margin:0 auto 0 0;font-size:20px}
+.play button.pl{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--coral);color:#fff;font-weight:600;font-size:16px;cursor:pointer}
+.bigtrack{position:relative;height:34px;background:var(--teal2);border-radius:6px;margin:16px 0 4px}
+.bigtrack i{position:absolute;top:0;bottom:0}
+.bigtrack b{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:var(--coral);border-radius:2px}
+.bigtrack .cur{position:absolute;top:-10px;bottom:-10px;width:2px;background:var(--ink);transition:left .1s linear}
+.paxis{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.story{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;margin-top:14px;align-items:start}
+@media(max-width:900px){.story{grid-template-columns:minmax(0,1fr)}}
+.ev{list-style:none;margin:0;padding:0;font-size:15px}
+.ev li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ev li[hidden]{display:none}
+.ev time{color:var(--mute);font-variant-numeric:tabular-nums}
+.ev .n{color:var(--coral);font-weight:600}
+.ev .w{color:var(--mute)}
+.mini{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 8px 24px #0001;min-height:120px}
+.mini .bh{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-bottom:6px}
+.mini .bh i{font-style:normal;width:20px;height:20px;border-radius:6px;background:var(--coral);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
 .slot strong{font:600 34px Unbounded,system-ui,sans-serif;display:block}
 
 /* текст */
@@ -272,6 +304,7 @@ footer{background:var(--teal);color:#d5ebe8;font-size:14px}
       <label><input type="checkbox" id="car"> Еду на машине</label>
       <label>Точность GPS <select id="acc"><option value="15">±15 м</option><option value="40" selected>±40 м</option><option value="120">±120 м, в помещении</option></select></label>
       <button id="wifibtn">Wi-Fi вкл/выкл</button>
+      <label id="dtypel" hidden>Сегодня <select id="dtype"><option value="night">перед ночной сменой</option><option value="after_night">после ночной</option><option value="day">дневная смена</option><option value="evening">вечерняя смена</option><option value="off">выходной</option></select></label>
     </div>
     <div class="pres" id="pres"></div>
     <ol class="log" id="log" aria-live="polite"></ol>
@@ -282,16 +315,33 @@ footer{background:var(--teal);color:#d5ebe8;font-size:14px}
 
 <section class="band" id="routine">
  <div class="wrap">
-  <h2>Две недели перемещений дают распорядок: прогулки около 07:30 и 19:05</h2>
-  <p>Приложение ничего не спрашивает: оно запоминает, когда вы уходите из дома в парк, и находит повторы. Поэтому заметка «перед вечерней прогулкой дать собаке таблетку» сработает примерно за 10 минут до обычного выхода, а если вас нет дома — когда вернётесь.</p>
+  <h2 id="rtitle">Две недели перемещений дают распорядок: прогулки около 07:30 и 19:05</h2>
+  <p id="rlead">Приложение ничего не спрашивает: оно запоминает, когда вы уходите из дома в парк, и находит повторы. Поэтому заметка «перед вечерней прогулкой дать собаке таблетку» сработает примерно за 10 минут до обычного выхода, а если вас нет дома — когда вернётесь.</p>
+  <div class="stat" id="stat" hidden></div>
   <div class="rt">
     <div>
       <div class="tl" id="tl"></div>
-      <div class="axis"><span></span><div><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>
-      <div class="key"><span style="--c:var(--teal)">Дом</span><span style="--c:var(--park)">Парк, прогулка</span><span style="--c:var(--shop)">Магазин</span><span style="--c:var(--work)">Работа</span><span style="--c:var(--teal2)">В пути</span></div>
-      <p class="small" style="margin-top:8px">История перемещений здесь сгенерирована для примера.</p>
+      <div class="axis" id="axis"><span></span><div><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div>
+      <div class="key" id="key"><span style="--c:var(--teal)">Дом</span><span style="--c:var(--park)">Парк, прогулка</span><span style="--c:var(--shop)">Магазин</span><span style="--c:var(--work)">Работа</span><span style="--c:var(--teal2)">В пути</span></div>
+      <p class="small" style="margin-top:8px" id="tlnote">История перемещений здесь сгенерирована для примера.</p>
     </div>
     <div id="slots"></div>
+  </div>
+  <div class="play" id="play" hidden>
+    <div class="ph">
+      <h3>Прогон дня: что сделало бы приложение</h3>
+      <label>День <select id="pday"></select></label>
+      <button class="pl" id="pgo">Проиграть</button>
+    </div>
+    <div class="bigtrack" id="ptrack"></div>
+    <div class="paxis"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    <div class="story">
+      <ol class="ev" id="pev"></ol>
+      <div>
+        <div class="mini" id="pmini" aria-live="polite"></div>
+        <p class="small" style="margin-top:8px">Заметки для прогона: каждый день — «перед вечерней прогулкой дать собаке таблетку»; каждый раз, когда вы уходите из дома дольше чем на 20 минут, — «когда приду домой, собрать на прогулку: поводок, пакеты, воду и ключи».</p>
+      </div>
+    </div>
   </div>
  </div>
 </section>
@@ -401,6 +451,8 @@ func didExit(_ placeId: String) {               // ушёл раньше мин�
 <footer class="band"><div class="wrap">Прототип «Помню». Уведомления, GPS и Wi-Fi здесь смоделированы; в настоящем приложении их дают Android и iOS.</div></footer>
 
 <script src="engine.js"></script>
+<script src="replay.js"></script>
+<script src="mydays.js" onerror="window.MY_DAYS=null"></script>
 <script>
 {
 const P = window.Pomnyu;
@@ -452,8 +504,10 @@ function load(hot) {
 }
 
 /* ---------- движок ---------- */
+const R = window.PomnyuReplay, REAL = window.MY_DAYS && window.MY_DAYS.days && R ? window.MY_DAYS.days : null;
 const engine = new P.Engine({
   now,
+  dayType: () => REAL ? $('dtype').value : null,
   onNotify: showBanner,
   onLog: l => { logs.unshift(l); logs = logs.slice(0, 60); drawLog(); }
 });
@@ -476,7 +530,13 @@ function history() {
   return out;
 }
 const HIST = history();
-const SLOTS = P.learnRoutine(HIST.flatMap(h => h.visits));
+let RUN = null;
+if (REAL) {
+  const b = REAL[0].date.split('-');
+  RUN = R.replay(REAL, new Date(+b[0], b[1] - 1, +b[2]).getTime());
+  RUN.base = new Date(+b[0], b[1] - 1, +b[2]).getTime();
+}
+const SLOTS = RUN ? RUN.slots : P.learnRoutine(HIST.flatMap(h => h.visits));
 engine.setRoutine(SLOTS);
 
 /* ---------- отрисовка телефона ---------- */
@@ -495,7 +555,7 @@ function waitLine(n) {
     if (pr.state === 'arriving') return 'Похоже, вы подходите, проверяю';
   }
   if (tr.type === 'routine') {
-    const nx = P.nextRoutineDeparture(SLOTS, now());
+    const nx = P.nextRoutineDeparture(SLOTS, now(), engine.dayType(now()), tr.part);
     if (nx) return 'Ближайшая прогулка около ' + nx.slot.hm + ', напомню в ' + fmtT(nx.at - tr.leadMin * 60000);
   }
   return '';
@@ -679,7 +739,103 @@ function drawLog() {
 }
 
 /* ---------- распорядок ---------- */
+const LOCC = { h: 'var(--teal)', w: 'var(--work)', p: 'var(--park)', s: 'var(--shop)', c: '#9b7bc9', d: '#9b7bc9', t: '#6fb3c9', o: 'transparent' };
+const KIND = { night: 'ночная', day: 'дневная', evening: 'вечерняя' };
+function segsOf(str) {
+  const out = []; let i = 0;
+  while (i < str.length) { let j = i; while (j < str.length && str[j] === str[i]) j++; out.push([str[i], i, j]); i = j; }
+  return out;
+}
+const dayShift = d => RUN.shifts.find(s => Math.floor(s.start / 1440) === d);
+const dayLabel = d => { const x = new Date(RUN.base + d * 86400000 + 12 * 3600000); return x.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric' }); };
+function drawReal() {
+  const days = REAL, fired = RUN.fired.filter(f => !f.leaving);
+  const avg = RUN.returns.filter(r => r.delay != null);
+  const ok = avg.filter(r => r.delay <= 3).length;
+  const pills = fired.filter(f => f.kinds.includes('routine')).length;
+  $('rtitle').textContent = 'Ваши две недели: прогулка зависит от смены, а не от дня недели';
+  $('rlead').textContent = 'Это ваша хронология Google с ' + dayLabel(0) + ' по ' + dayLabel(days.length - 1) + ' декабря: только время и тип места, без координат. Ночь не значит «дома»: в ночные смены вы на работе. Поэтому приложение учит распорядок отдельно для каждого типа дня — после ночной, перед ночной, дневная смена, выходной.';
+  $('stat').hidden = false;
+  $('stat').innerHTML = [
+    [ok + ' из ' + RUN.returns.length, 'возвращений домой: напоминание пришло через 1–3 минуты после входа'],
+    [String(RUN.wrong.length), 'напоминаний «вы дома», когда вас дома не было'],
+    [String(pills), 'дней с напоминанием про таблетку перед вечерней прогулкой'],
+    [String(RUN.shifts.length), 'смен найдено по данным, из них ' + RUN.shifts.filter(s => s.kind === 'night').length + ' ночных']
+  ].map(x => '<div><strong>' + esc(x[0]) + '</strong><span class="small">' + esc(x[1]) + '</span></div>').join('');
+  $('tl').innerHTML = days.map((d, k) => {
+    const sh = dayShift(k);
+    const dots = fired.filter(f => Math.floor(f.m / 1440) === k).map(f => '<b style="left:' + ((f.m % 1440) / 14.4) + '%" title="' + esc(fmtT(RUN.base + f.m * 60000) + ' ' + f.titles.join(', ')) + '"></b>').join('');
+    return '<div class="trow real" role="button" tabindex="0" data-day="' + k + '" aria-pressed="false"><span><b>' + esc(dayLabel(k)) + '</b> · ' + (sh ? KIND[sh.kind] : 'без смены') + '</span><div class="track">' +
+      segsOf(d.loc).filter(s => s[0] !== 'o').map(s => '<i style="left:' + (s[1] / 14.4) + '%;width:' + ((s[2] - s[1]) / 14.4) + '%;background:' + LOCC[s[0]] + '"></i>').join('') + dots + '</div></div>';
+  }).join('');
+  $('axis').classList.add('real');
+  $('key').innerHTML = [['var(--teal)', 'Дом, Рамат-Ган'], ['var(--work)', 'Работа, Петах-Тиква'], ['var(--park)', 'Место прогулок, ~360 м от дома'], ['var(--shop)', 'Похоже на магазин, ~315 м'], ['#9b7bc9', 'Другие частые места'], ['#6fb3c9', 'Станции и остановки'], ['var(--coral)', 'Здесь приложение напомнило бы']]
+    .map(x => '<span style="--c:' + x[0] + '">' + esc(x[1]) + '</span>').join('');
+  $('tlnote').textContent = 'Нажмите на день, чтобы проиграть его ниже. Светлые промежутки — дорога.';
+  const groups = {};
+  RUN.slots.forEach(s => (groups[s.type] = groups[s.type] || []).push(s));
+  $('slots').innerHTML = '<h3 style="margin-top:0">Выученные прогулки</h3>' + Object.keys(groups).map(t => '<div class="slotgrp"><h3>' + esc(R.TYPES[t]) + '</h3>' +
+    groups[t].map(s => '<div class="slot"><strong>' + s.hm + '</strong><div class="small">± ' + s.spread + ' мин, ' + s.count + ' прогулок</div></div>').join('') + '</div>').join('') +
+    '<p class="small">Выходных и вечерних смен в этих двух неделях было мало, поэтому для них распорядок пока не выучен — приложение просто не будет напоминать «перед прогулкой», пока не увидит повтор хотя бы в два разных дня.</p>';
+  $('play').hidden = false;
+  $('pday').innerHTML = days.map((d, k) => '<option value="' + k + '">' + esc(dayLabel(k)) + (dayShift(k) ? ', ' + KIND[dayShift(k).kind] + ' смена' : ', без смены') + '</option>').join('');
+  $('pday').value = String(Math.min(10, days.length - 1));
+  drawDay();
+}
+
+/* прогон одного дня */
+// выходы из дома для рассказа: короткие «дома» меньше 3 минут (прошли мимо подъезда) склеиваются
+const TRIPS = !REAL ? [] : R.outings(REAL).filter(o => o.dur >= 5).reduce((acc, o) => {
+  const l = acc[acc.length - 1];
+  if (l && o.start - l.end < 3) { l.end = o.end; l.work = l.work || o.work; } else acc.push(Object.assign({}, o));
+  return acc;
+}, []);
+let playT = null;
+function dayEvents(k) {
+  const from = k * 1440, to = from + 1440, ev = [];
+  const T = m => fmtT(RUN.base + m * 60000);
+  for (const o of TRIPS) {
+    if (o.start >= from && o.start < to) ev.push({ m: o.start, c: '', t: o.work ? 'Ушли на смену' : RUN.walks.some(w => w.start >= o.start && w.start < o.end) ? 'Вышли на прогулку' : 'Вышли из дома' });
+    if (o.end >= from && o.end < to) ev.push({ m: o.end, c: '', t: o.work ? 'Вернулись домой со смены' : 'Вернулись домой' });
+  }
+  for (const m of RUN.tripNotes) if (m >= from && m < to) ev.push({ m, c: 'w', t: 'Надиктовали в пути: «когда приду домой — собрать на прогулку…»' });
+  for (const f of RUN.fired) if (f.m >= from && f.m < to) ev.push({ m: f.m, c: 'n', f, t: (f.leaving ? 'При выходе: ' : 'Напоминание: ') + f.titles.join(' + ') + ' — ' + f.why.toLowerCase() });
+  for (const l of RUN.log) if (l.m >= from && l.m < to && l.kind === 'wait' && /Тихие|не дома/.test(l.text)) ev.push({ m: l.m, c: 'w', t: l.text });
+  ev.sort((a, b) => a.m - b.m || (a.c === 'n') - (b.c === 'n'));
+  ev.forEach(e => e.hm = T(e.m));
+  return ev;
+}
+function mini(e) {
+  if (!e) { $('pmini').innerHTML = '<div class="small">Уведомлений пока нет. Здесь появится то, что вы увидели бы на экране.</div>'; return; }
+  $('pmini').innerHTML = '<div class="bh"><i>П</i><span>Помню · ' + esc(e.hm) + '</span></div><b>' + esc(e.f.titles.length > 1 ? 'Не забудьте: ' + e.f.titles.map(t => t.toLowerCase()).join(' и ') : e.f.titles[0]) + '</b>' +
+    (e.f.titles.some(t => /прогулк/i.test(t)) ? '<div>поводок · пакеты · воду · ключи</div>' : '') + '<div class="small" style="margin-top:4px">' + esc(e.f.why) + '</div>';
+}
+function drawDay(upTo) {
+  const k = +$('pday').value, d = REAL[k], ev = dayEvents(k);
+  for (const r of document.querySelectorAll('.trow.real')) r.setAttribute('aria-pressed', r.dataset.day == k);
+  $('ptrack').innerHTML = segsOf(d.loc).filter(s => s[0] !== 'o').map(s => '<i style="left:' + (s[1] / 14.4) + '%;width:' + ((s[2] - s[1]) / 14.4) + '%;background:' + LOCC[s[0]] + '"></i>').join('') +
+    ev.filter(e => e.c === 'n').map(e => '<b style="left:' + ((e.m % 1440) / 14.4) + '%"></b>').join('') + (upTo != null ? '<span class="cur" style="left:' + (upTo / 14.4) + '%"></span>' : '');
+  const lim = upTo == null ? Infinity : k * 1440 + upTo;
+  $('pev').innerHTML = ev.map(e => '<li' + (e.m > lim ? ' hidden' : '') + '><time>' + e.hm + '</time><span class="' + e.c + '">' + esc(e.t) + '</span></li>').join('');
+  const shown = ev.filter(e => e.c === 'n' && e.m <= lim);
+  mini(shown[shown.length - 1]);
+}
+function stopPlay() { clearInterval(playT); playT = null; $('pgo').textContent = 'Проиграть'; }
+if (REAL) {
+  $('pday').onchange = () => { stopPlay(); drawDay(); };
+  $('pgo').onclick = () => {
+    if (playT) { stopPlay(); drawDay(); return; }
+    let m = 0; $('pgo').textContent = 'Стоп';
+    playT = setInterval(() => { m += 8; if (m >= 1440) { stopPlay(); drawDay(); return; } drawDay(m); }, 50);
+  };
+  $('tl').addEventListener('click', e => { const r = e.target.closest('[data-day]'); if (!r) return; $('pday').value = r.dataset.day; stopPlay(); drawDay(); $('play').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('tl').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.day) { e.preventDefault(); e.target.click(); } });
+  $('dtypel').hidden = false;
+  $('dtype').onchange = () => { engine.log('time', 'Тип дня: ' + $('dtype').selectedOptions[0].textContent); drawList(); };
+}
+
 function drawRoutine() {
+  if (REAL) return drawReal();
   const col = { home: 'var(--teal)', park: 'var(--park)', shop: 'var(--shop)', work: 'var(--work)', move: 'transparent' };
   $('tl').innerHTML = HIST.map(h => '<div class="trow"><span>' + h.date.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric' }) + '</span><div class="track">' +
     h.segs.map(s => '<i style="left:' + (s[1] / 14.4) + '%;width:' + ((s[2] - s[1]) / 14.4) + '%;background:' + col[s[0]] + '"></i>').join('') + '</div></div>').join('');
