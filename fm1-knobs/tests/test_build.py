@@ -81,10 +81,13 @@ def test_logo_volume():
     assert added == pytest.approx(expect, rel=0.15)
 
 
-@pytest.mark.parametrize("bore_d", [5.95, 6.05, 6.15, 6.25])
+@pytest.mark.parametrize("bore_d", [6.20, 6.40, 6.70])
 def test_fit_ring(bore_d):
-    m = build_fit_ring(bore_d, marks=1)
+    m = build_fit_ring(bore_d, marks=3)
+    p = CapParams(bore_d=bore_d)
     assert m.is_watertight and m.volume > 0
     r = bore_d / 2
-    assert not m.contains(cyl(r - 0.03, 0.2, 2.0))[0]
-    assert m.contains(cyl(r + 0.05, 0.2, 2.0))[0]
+    for z in (2.0, 6.5):                              # same bore as the cap, all the way up
+        assert not m.contains(cyl(r - 0.03, 0.2, z))[0]
+        assert m.contains(cyl(r + 0.05, 0.2, z))[0]
+    assert m.bounds[1][2] == pytest.approx(p.bore_depth + 1.1)

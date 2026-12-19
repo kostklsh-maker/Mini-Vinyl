@@ -13,6 +13,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 from generate import BARREL, NAMES, SIZES  # noqa: E402
+from kost_caps.params import CapParams  # noqa: E402
 
 OUT = HERE / "out"
 
@@ -39,7 +40,7 @@ README = """KOST — колпачки на ручки M-Vave FM-1. Набор н
 Архив KOST_FM1_print_Bambu.zip (этого достаточно для Bambu Studio / Orca):
 1_Bambu_3MF/KOST_FM1_all_caps.3mf  — все {count} колпачков на одном столе, подписаны по-русски
                                      («Волны 9,5 мм», «Шишка 20,5 мм»…). Открыть в Bambu Studio / Orca.
-1_Bambu_3MF/fit_rings.3mf          — 4 тестовых кольца для подбора посадки.
+1_Bambu_3MF/fit_rings.3mf          — 6 тестовых гильз для подбора посадки.
 Архив KOST_FM1_print_STL.zip (для любого другого слайсера):
 2_STL/                             — те же колпачки по одному файлу, плюс 00_fit_rings.stl.
 overview.png                       — как выглядит каждый вид.
@@ -50,9 +51,11 @@ overview.png                       — как выглядит каждый ви
 
 Порядок печати
 --------------
-1. Сначала кольца (fit_rings.3mf, ~1 г): отверстия 5,95 / 6,05 / 6,15 / 6,25 мм, их различает число насечек
-   на верхнем крае (1–4). Колпачки сделаны под 6,10 мм. Если плотно садится кольцо 6,05 или 6,15 —
-   всё в порядке. Если только 5,95 или 6,25 — напиши, пересчитаю набор под твой принтер.
+1. Сначала тестовые гильзы (fit_rings.3mf, ~3 г): отверстие как у колпачка, на всю глубину 8 мм,
+   Ø 6,20 / 6,30 / 6,40 / 6,50 / 6,60 / 6,70 мм, их различает число насечек на верхнем крае (1–6).
+   Надень по очереди на ручку синтезатора и выбери ту, что садится до конца плотно и не болтается.
+   Колпачки в архиве сделаны под Ø{bore}; если подошла другая гильза — напиши её номер,
+   пересчитаю набор под твой принтер.
 2. Потом колпачки. Можно все сразу (стол ~80 × 40 мм) или удалить лишнее со стола.
 
 Настройки (одним цветом, как решили)
@@ -83,7 +86,8 @@ def main(dest_dir):
                       for n, k, t, lab, ru in rows)
     import trimesh
     grams = sum(trimesh.load(OUT / f"{k}_{t}.stl").volume for _, k, t, _, _ in rows) / 1000 * 1.24
-    text = README.format(count=len(rows), table=table, grams=round(grams))
+    text = README.format(count=len(rows), table=table, grams=round(grams),
+                         bore=f"{CapParams().bore_d:.2f}".replace(".", ",") + " мм")
     root = "KOST_FM1_print"
 
     def common(z):

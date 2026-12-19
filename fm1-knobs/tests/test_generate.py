@@ -26,7 +26,7 @@ def test_generate_fast(tmp_path):
     assert (out / "fit_rings.stl").exists()
     assert read_names(out / "plate_caps.3mf") == ["Каннелюры 9,5 мм", "Каннелюры 9,1 мм",
                                                   "Шишка 20,5 мм", "Шишка 16 мм"]
-    assert len(read_names(out / "fit_rings.3mf")) == 4
+    assert len(read_names(out / "fit_rings.3mf")) == 6
     # the 3MF holds the same watertight meshes as the STLs
     import trimesh
     scene = trimesh.load(out / "plate_caps.3mf")

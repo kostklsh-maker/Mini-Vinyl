@@ -25,7 +25,7 @@ NAMES = {
 BARREL = {"H95": ("9,5 мм", CapParams(height=9.5)), "H91": ("9,1 мм", CapParams(height=9.1))}
 # the bud: 20.5 mm keeps the photo's proportions (Ø10.4); 16 mm is the same bud, squatter
 SIZES = {"bud": {"H205": ("20,5 мм", bud_params(20.5)), "H160": ("16 мм", bud_params(16.0))}}
-FIT_BORES = (5.95, 6.05, 6.15, 6.25)
+FIT_BORES = (6.20, 6.30, 6.40, 6.50, 6.60, 6.70)   # printed holes come out smaller than drawn
 
 
 def decimate(m: trimesh.Trimesh, max_faces: int) -> trimesh.Trimesh:
@@ -98,7 +98,7 @@ def main(argv=None):
     trimesh.util.concatenate([r.copy().apply_translation([12.0 * k, 0, 0]) for k, r in enumerate(rings)]).export(
         out / "fit_rings.stl")
     write_3mf(out / "fit_rings.3mf",
-              [(f"Кольцо Ø{str(d).replace('.', ',')} ({k + 1} насеч.)", r, (12.0 * k, 0.0))
+              [(f"Тест Ø{d:.2f}".replace(".", ",") + f" ({k + 1} насеч.)", r, (12.0 * k, 0.0))
                for k, (d, r) in enumerate(zip(FIT_BORES, rings))])
     # contact sheet: two patterns per row
     pad = [np.full_like(sheet[0], 255)] if len(sheet) % 2 else []

@@ -89,14 +89,16 @@ def build_cap(pattern: str, p: CapParams, n_theta: int = 720, n_u: int = 260, lo
     return _to_trimesh(body)
 
 
-def build_fit_ring(bore_d: float, marks: int, height: float = 4.2, segments: int = 360) -> trimesh.Trimesh:
-    """Test ring with the cap's bore and band; `marks` notches on the top edge tell the sizes apart."""
+def build_fit_ring(bore_d: float, marks: int, height: float | None = None, segments: int = 360) -> trimesh.Trimesh:
+    """Fit-test sleeve: the cap's full bore (chamfer, 8 mm depth, cone) in a plain closed tube with the
+    band's outer radius. Printed opening down like the caps, so the hole shrinks the same way.
+    `marks` notches on the closed top edge tell the sizes apart."""
     p = CapParams(bore_d=bore_d)
-    r, c, R = bore_d / 2, p.bore_chamfer, p.band_r
-    e = p.edge_chamfer
-    poly = [(r + c, 0), (R - e, 0), (R, e), (R, height - e), (R - e, height), (r, height), (r, c)]
-    ring = mf.Manifold.revolve(mf.CrossSection([poly]), circular_segments=segments)
+    height = p.bore_depth + 1.1 if height is None else height
+    R, e = p.band_r, p.edge_chamfer
+    poly = [(0, 0), (R - e, 0), (R, e), (R, height - e), (R - e, height), (0, height)]
+    tube = mf.Manifold.revolve(mf.CrossSection([poly]), circular_segments=segments) - _bore(p, segments)
     for k in range(marks):
         notch = mf.Manifold.cube([1.6, 0.8, 1.2], center=True).translate([R, 0, height])
-        ring = ring - notch.rotate([0, 0, 25.0 * k])
-    return _to_trimesh(ring)
+        tube = tube - notch.rotate([0, 0, 25.0 * k])
+    return _to_trimesh(tube)
