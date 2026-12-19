@@ -16,6 +16,7 @@
 
   const PLACES = {
     park: { id: 'park', name: 'Парк', where: 'в парке' },
+    library: { id: 'library', name: 'Библиотека', where: 'у библиотеки' },
     home: { id: 'home', name: 'Дом', where: 'дома', ssid: 'Home_5G' },
     shop: { id: 'shop', name: 'Магазин', where: 'у магазина' },
     work: { id: 'work', name: 'Работа', where: 'на работе', ssid: 'Office' }
@@ -33,8 +34,9 @@
   const ARRIVE = '(?:приду|вернусь|приеду|доберусь|окажусь|буду|зайду|подойду|появлюсь|подъеду|прибуду)';
   const PLACE_RULES = [
     { place: 'home', re: new RegExp(ARRIVE + '\\s+(?:домой|дома)|(?:как|когда)\\s+(?:буду\\s+)?дома|' + B + 'дома' + E + '|' + B + 'домой' + E) },
-    { place: 'work', re: /на работ|в офис/ },
+    { place: 'work', re: /на работ|с работ|в офис|из офиса/ },
     { place: 'shop', re: /магазин|супермаркет|в ленте|в пятёрочк|в пятерочк/ },
+    { place: 'library', re: /библиотек/ },
     { place: 'park', re: /в парке|в парк(?![а-я])/ }
   ];
   const LEAVE_RE = /(?:выйду|уйду|буду\s+выходить|буду\s+уходить|уходя|перед\s+выходом|выходя|на\s+выходе|когда\s+пойду)/;
@@ -103,13 +105,17 @@
     let place = null;
     for (const r of PLACE_RULES) if (r.re.test(t)) { place = r.place; break; }
 
+    // «когда приду домой, собраться перед выходом» — это напоминание при приходе, а «перед выходом» — его содержание
+    const ARR = new RegExp('(?:когда|как)\\s+' + ARRIVE);
+    const arriveFirst = !!place && ARR.test(t) && t.search(ARR) < t.search(LEAVE_RE);
+
     if (isRoutine && !place) {
       trigger = { type: 'routine', routine: 'walk', place: 'home', leadMin: 10 };
       // «перед вечерней прогулкой» — только прогулки после 16:30, «утренней» — до полудня
       const part = /утренн/.test(t) ? 'morning' : /дневн/.test(t) ? 'day' : /вечерн/.test(t) ? 'evening' : null;
       if (part) trigger.part = part;
     }
-    else if (isLeave) trigger = { type: 'leave', place: place || 'home' };
+    else if (isLeave && !arriveFirst) trigger = { type: 'leave', place: place || 'home' };
     else if (place) trigger = { type: 'arrive', place, dwellSec: 60 };
     if (time) trigger = trigger.type === 'none' ? { type: 'time', at: time.at } : Object.assign(trigger, { notBefore: time.at });
 
@@ -143,7 +149,8 @@
       положить: 'Положить', купить: 'Купить', забрать: 'Забрать', отнести: 'Отнести', отдать: 'Отдать'
     };
     let title;
-    if (/прогулк/.test(t) && /(собрат|взять|захват)/.test(t)) title = 'Собрать на прогулку';
+    if (verb === 'собраться' && /перед\s+выходом/.test(t)) title = 'Собраться перед выходом';
+    else if (/прогулк/.test(t) && /(собрат|взять|захват)/.test(t)) title = 'Собрать на прогулку';
     else if (verb && titles[verb] && items.length > 1) title = titles[verb];
     else if (items.length === 1) title = verb ? cap(verb) + ' ' + rawItems[0] : items[0];
     else title = cap(raw.split(/[,:.]/)[0]).slice(0, 60);
@@ -199,7 +206,8 @@
     const d = new Date(now);
     const minNow = d.getHours() * 60 + d.getMinutes();
     const rng = PARTS[part];
-    const cand = slots.filter(s => (!type || !s.type || s.type === type) && (!rng || (s.median >= rng[0] && s.median < rng[1]))).map(s => ({ s, delta: s.median - s.spread - minNow })).filter(x => x.delta > -30).sort((a, b) => a.delta - b.delta)[0];
+    // короткий выгул «на бегу» перед сменой — не та прогулка, перед которой собираются или дают таблетку
+    const cand = slots.filter(s => s.kind !== 'short' && (!type || !s.type || s.type === type) && (!rng || (s.median >= rng[0] && s.median < rng[1]))).map(s => ({ s, delta: s.median - s.spread - minNow })).filter(x => x.delta > -30).sort((a, b) => a.delta - b.delta)[0];
     if (!cand) return null;
     const at = new Date(now); at.setHours(0, 0, 0, 0);
     return { slot: cand.s, at: at.getTime() + (cand.s.median - cand.s.spread) * MIN };
@@ -328,7 +336,7 @@
           if (nx && now >= nx.at - tr.leadMin * MIN && now < nx.at + 30 * MIN) {
             // та же пауза 60 с после прихода, что и у «когда приду»: тогда обе заметки уходят одним уведомлением
             const home = this.presence.home;
-            if (this.isHere('home') && now - home.arrivedAt >= 60 * 1000) due.push({ n, why: 'Обычно в ' + nx.slot.hm + ' вы выходите на прогулку' });
+            if (this.isHere('home') && now - home.arrivedAt >= 60 * 1000) due.push({ n, why: 'Обычно в ' + nx.slot.hm + ' вы выходите на прогулку' + (nx.slot.to || '') });
             else if (!n._routineMissLogged) { n._routineMissLogged = true; this.log('wait', '«' + n.title + '»: время прогулки, но вы не дома — напомню, когда вернётесь'); }
           }
         }
@@ -383,7 +391,24 @@
     }
   }
 
-  const api = { PLACES, parseNote, parseTime, describeTrigger, learnRoutine, nextRoutineDeparture, Engine, hm, MIN, HOUR, DAY };
+  // Вещи с условием погоды: «синтезатор (если нет дождя)», «зонт (если дождь)».
+  // rain: true / false — по прогнозу; null — погода неизвестна, показываем условие как есть
+  const DRY_RE = /\s*\(?\s*если\s+(?:нет|не\s+будет|не\s+идёт|не\s+идет)\s+дожд[а-яё]*\s*\)?/i;
+  const WET_RE = /\s*\(?\s*если\s+(?:будет\s+|идёт\s+|идет\s+)?дожд[а-яё]*\s*\)?/i;
+  function itemsForWeather(items, rain) {
+    const take = [], skip = [];
+    for (const it of items) {
+      const dry = DRY_RE.test(it), wet = !dry && WET_RE.test(it);
+      const bare = it.replace(dry ? DRY_RE : WET_RE, '').trim();
+      if (!dry && !wet) take.push(it);
+      else if (rain == null) take.push(it);
+      else if ((dry && !rain) || (wet && rain)) take.push(bare);
+      else skip.push(bare);
+    }
+    return { take, skip };
+  }
+
+  const api = { itemsForWeather, PLACES, parseNote, parseTime, describeTrigger, learnRoutine, nextRoutineDeparture, Engine, hm, MIN, HOUR, DAY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Pomnyu = api;
 })(typeof self !== 'undefined' ? self : this);

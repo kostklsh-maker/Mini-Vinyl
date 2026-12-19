@@ -270,8 +270,16 @@ footer{background:var(--teal);color:#d5ebe8;font-size:14px}
         <g id="wifiIcon" opacity=".25"><path d="M-14 62 a20 20 0 0 1 28 0" fill="none" stroke="#0e5a57" stroke-width="4" stroke-linecap="round"/><path d="M-8 68 a11 11 0 0 1 16 0" fill="none" stroke="#0e5a57" stroke-width="4" stroke-linecap="round"/><circle cx="0" cy="74" r="3" fill="#0e5a57"/></g>
         <text x="0" y="220" text-anchor="middle" font-size="15" font-weight="600" fill="#5a3a28">Дом · Home_5G</text>
       </g>
+      <!-- библиотека (на ваших данных вместо магазина) -->
+      <g transform="translate(520 0)" id="libArt" display="none">
+        <ellipse cx="0" cy="184" rx="58" ry="7" fill="#0003"/>
+        <path d="M-50 104 L0 78 L50 104Z" fill="#c9b79c"/><rect x="-48" y="104" width="96" height="8" fill="#b8a385"/>
+        <g fill="#efe4d2"><rect x="-40" y="114" width="10" height="62"/><rect x="-18" y="114" width="10" height="62"/><rect x="8" y="114" width="10" height="62"/><rect x="30" y="114" width="10" height="62"/></g>
+        <rect x="-52" y="176" width="104" height="8" fill="#b8a385"/>
+        <text x="0" y="220" text-anchor="middle" font-size="15" font-weight="600" fill="#5a3a28">Библиотека</text>
+      </g>
       <!-- магазин -->
-      <g transform="translate(520 0)">
+      <g transform="translate(520 0)" id="shopArt">
         <ellipse cx="0" cy="184" rx="56" ry="7" fill="#0003"/>
         <rect x="-42" y="120" width="84" height="62" fill="#fff6ea"/><rect x="18" y="120" width="24" height="62" fill="#efe0cd"/>
         <path d="M-48 120 h96 l-6 -18 h-84Z" fill="#e0a526"/>
@@ -302,6 +310,7 @@ footer{background:var(--teal);color:#d5ebe8;font-size:14px}
     <div class="opts">
       <label><input type="checkbox" id="autowifi" checked> Телефон сам подключается к Wi-Fi</label>
       <label><input type="checkbox" id="car"> Еду на машине</label>
+      <label><input type="checkbox" id="rain"> Идёт дождь</label>
       <label>Точность GPS <select id="acc"><option value="15">±15 м</option><option value="40" selected>±40 м</option><option value="120">±120 м, в помещении</option></select></label>
       <button id="wifibtn">Wi-Fi вкл/выкл</button>
       <label id="dtypel" hidden>Сегодня <select id="dtype"><option value="night">перед ночной сменой</option><option value="after_night">после ночной</option><option value="day">дневная смена</option><option value="evening">вечерняя смена</option><option value="off">выходной</option></select></label>
@@ -339,7 +348,7 @@ footer{background:var(--teal);color:#d5ebe8;font-size:14px}
       <ol class="ev" id="pev"></ol>
       <div>
         <div class="mini" id="pmini" aria-live="polite"></div>
-        <p class="small" style="margin-top:8px">Заметки для прогона: каждый день — «перед вечерней прогулкой дать собаке таблетку»; каждый раз, когда вы уходите из дома дольше чем на 20 минут, — «когда приду домой, собрать на прогулку: поводок, пакеты, воду и ключи».</p>
+        <p class="small" style="margin-top:8px">Заметки для прогона: каждый день — «перед вечерней прогулкой дать собаке таблетку»; каждый раз, когда вы уходите из дома дольше чем на 20 минут, — «когда приду домой, собраться перед выходом: пакетики, питьё, синтезатор (если нет дождя), табак, зажигалка». Погоды за те дни в данных нет, поэтому синтезатор показан с условием; в приложении оно решается по прогнозу, а в симуляторе выше — галочкой «Идёт дождь».</p>
       </div>
     </div>
   </div>
@@ -471,9 +480,9 @@ function setSpeed(s) { simBase = now(); realBase = Date.now(); speed = s; }
 function jump(ms) { simBase += ms; }
 
 /* ---------- данные ---------- */
-const X = { park: 150, home: 380, shop: 575, work: 750 };
+const X = { park: 150, home: 380, shop: 575, library: 575, work: 750 };
 const ORDER = ['park', 'home', 'shop', 'work'];
-const SAMPLES = [
+let SAMPLES = [
   'Когда приду домой, собрать на прогулку: поводок, пакеты, воду, фонарик и ключи',
   'Купить корм для собаки и наполнитель, когда буду в магазине',
   'Перед вечерней прогулкой дать собаке таблетку',
@@ -505,6 +514,12 @@ function load(hot) {
 
 /* ---------- движок ---------- */
 const R = window.PomnyuReplay, REAL = window.MY_DAYS && window.MY_DAYS.days && R ? window.MY_DAYS.days : null;
+if (REAL) {
+  ORDER[2] = 'library';
+  $('libArt').removeAttribute('display'); $('shopArt').setAttribute('display', 'none');
+  const b = document.querySelector('[data-go="shop"]'); b.dataset.go = 'library'; b.textContent = 'Библиотека';
+  SAMPLES = [R.TRIP_NOTE, 'Перед вечерней прогулкой дать собаке таблетку', 'Перед выходом из дома взять зонт', 'Когда буду у библиотеки, вернуть книгу', 'Продлить страховку машины в пятницу'];
+}
 const engine = new P.Engine({
   now,
   dayType: () => REAL ? $('dtype').value : null,
@@ -592,7 +607,8 @@ function refreshWaits() {
 let bannerNotes = [], bannerTimer = 0;
 function showBanner(ev) {
   bannerNotes = ev.notes;
-  const items = ev.notes.flatMap(n => n.items.map(i => i.t));
+  const wx = P.itemsForWeather(ev.notes.flatMap(n => n.items.filter(i => !i.ok).map(i => i.t)), $('rain').checked);
+  const items = wx.take.concat(wx.skip.length ? ['не брать: ' + wx.skip.join(', ').toLowerCase() + ' — идёт дождь'] : []);
   $('btitle').textContent = ev.notes.length === 1 ? ev.notes[0].title : 'Не забудьте: ' + ev.notes.map(n => n.title.toLowerCase()).join(' и ');
   $('blist').textContent = items.length ? items.join(' · ') : '';
   $('bwhy').textContent = ev.why;
@@ -739,7 +755,7 @@ function drawLog() {
 }
 
 /* ---------- распорядок ---------- */
-const LOCC = { h: 'var(--teal)', w: 'var(--work)', p: 'var(--park)', s: 'var(--shop)', c: '#9b7bc9', d: '#9b7bc9', t: '#6fb3c9', o: 'transparent' };
+const LOCC = { h: 'var(--teal)', w: 'var(--work)', p: '#a5d46a', s: 'var(--shop)', c: '#2f9e44', d: '#2f9e44', t: '#6fb3c9', o: 'transparent', u: 'transparent' };
 const KIND = { night: 'ночная', day: 'дневная', evening: 'вечерняя' };
 function segsOf(str) {
   const out = []; let i = 0;
@@ -769,14 +785,14 @@ function drawReal() {
       segsOf(d.loc).filter(s => s[0] !== 'o').map(s => '<i style="left:' + (s[1] / 14.4) + '%;width:' + ((s[2] - s[1]) / 14.4) + '%;background:' + LOCC[s[0]] + '"></i>').join('') + dots + '</div></div>';
   }).join('');
   $('axis').classList.add('real');
-  $('key').innerHTML = [['var(--teal)', 'Дом, Рамат-Ган'], ['var(--work)', 'Работа, Петах-Тиква'], ['var(--park)', 'Место прогулок, ~360 м от дома'], ['var(--shop)', 'Похоже на магазин, ~315 м'], ['#9b7bc9', 'Другие частые места'], ['#6fb3c9', 'Станции и остановки'], ['var(--coral)', 'Здесь приложение напомнило бы']]
+  $('key').innerHTML = [['var(--teal)', 'Дом, Рамат-Ган'], ['#a5d46a', 'Библиотека — прогулка рядом с домом'], ['#2f9e44', 'Парк — длинные прогулки'], ['var(--shop)', 'Короткий выгул перед работой (~315 м)'], ['#6fb3c9', 'Путь на работу: станции и остановки'], ['var(--work)', 'Работа, Петах-Тиква'], ['var(--coral)', 'Здесь приложение напомнило бы']]
     .map(x => '<span style="--c:' + x[0] + '">' + esc(x[1]) + '</span>').join('');
   $('tlnote').textContent = 'Нажмите на день, чтобы проиграть его ниже. Светлые промежутки — дорога.';
   const groups = {};
   RUN.slots.forEach(s => (groups[s.type] = groups[s.type] || []).push(s));
   $('slots').innerHTML = '<h3 style="margin-top:0">Выученные прогулки</h3>' + Object.keys(groups).map(t => '<div class="slotgrp"><h3>' + esc(R.TYPES[t]) + '</h3>' +
-    groups[t].map(s => '<div class="slot"><strong>' + s.hm + '</strong><div class="small">± ' + s.spread + ' мин, ' + s.count + ' прогулок</div></div>').join('') + '</div>').join('') +
-    '<p class="small">Выходных и вечерних смен в этих двух неделях было мало, поэтому для них распорядок пока не выучен — приложение просто не будет напоминать «перед прогулкой», пока не увидит повтор хотя бы в два разных дня.</p>';
+    groups[t].map(s => '<div class="slot"' + (s.kind === 'short' ? ' style="border-color:var(--shop)"' : '') + '><strong>' + s.hm + '</strong><div class="small">' + esc(s.kind === 'short' ? 'короткий выгул перед сменой' : 'прогулка ' + s.whereLabel) + ', ± ' + s.spread + ' мин, ' + s.count + ' ' + (s.count % 10 >= 2 && s.count % 10 <= 4 && (s.count % 100 < 12 || s.count % 100 > 14) ? 'раза' : 'раз') + '</div></div>').join('') + '</div>').join('') +
+    '<p class="small">Короткий выгул перед сменой (5–15 минут, после него в течение двух часов начинается смена) приложение учит отдельно: «перед прогулкой» к нему не относится. Выходных и вечерних смен в этих двух неделях было мало, поэтому для них распорядок пока не выучен — приложение не будет напоминать «перед прогулкой», пока не увидит повтор хотя бы в два разных дня.</p>';
   $('play').hidden = false;
   $('pday').innerHTML = days.map((d, k) => '<option value="' + k + '">' + esc(dayLabel(k)) + (dayShift(k) ? ', ' + KIND[dayShift(k).kind] + ' смена' : ', без смены') + '</option>').join('');
   $('pday').value = String(Math.min(10, days.length - 1));
@@ -784,6 +800,8 @@ function drawReal() {
 }
 
 /* прогон одного дня */
+const WALKT = { library: 'Прогулка с собакой у Библиотеки', park: 'Длинная прогулка в Парк', walk: 'Прогулка с собакой', short: 'Короткий выгул перед сменой' };
+const TRIP_ITEMS = REAL ? P.parseNote(R.TRIP_NOTE, 0).items : [];
 // выходы из дома для рассказа: короткие «дома» меньше 3 минут (прошли мимо подъезда) склеиваются
 const TRIPS = !REAL ? [] : R.outings(REAL).filter(o => o.dur >= 5).reduce((acc, o) => {
   const l = acc[acc.length - 1];
@@ -795,11 +813,14 @@ function dayEvents(k) {
   const from = k * 1440, to = from + 1440, ev = [];
   const T = m => fmtT(RUN.base + m * 60000);
   for (const o of TRIPS) {
-    if (o.start >= from && o.start < to) ev.push({ m: o.start, c: '', t: o.work ? 'Ушли на смену' : RUN.walks.some(w => w.start >= o.start && w.start < o.end) ? 'Вышли на прогулку' : 'Вышли из дома' });
+    if (o.start >= from && o.start < to) {
+      const wk = RUN.walks.find(w => w.start >= o.start && w.start < o.end);
+      ev.push({ m: o.start, c: '', t: o.work ? 'Ушли на смену' : wk ? WALKT[wk.kind] : 'Вышли из дома' });
+    }
     if (o.end >= from && o.end < to) ev.push({ m: o.end, c: '', t: o.work ? 'Вернулись домой со смены' : 'Вернулись домой' });
   }
-  for (const m of RUN.tripNotes) if (m >= from && m < to) ev.push({ m, c: 'w', t: 'Надиктовали в пути: «когда приду домой — собрать на прогулку…»' });
-  for (const f of RUN.fired) if (f.m >= from && f.m < to) ev.push({ m: f.m, c: 'n', f, t: (f.leaving ? 'При выходе: ' : 'Напоминание: ') + f.titles.join(' + ') + ' — ' + f.why.toLowerCase() });
+  for (const m of RUN.tripNotes) if (m >= from && m < to) ev.push({ m, c: 'w', t: 'Надиктовали в пути: «когда приду домой — собраться перед выходом…»' });
+  for (const f of RUN.fired) if (f.m >= from && f.m < to) ev.push({ m: f.m, c: 'n', f, t: (f.leaving ? 'При выходе: ' : 'Напоминание: ') + f.titles.join(' + ') + ' — ' + f.why.charAt(0).toLowerCase() + f.why.slice(1) });
   for (const l of RUN.log) if (l.m >= from && l.m < to && l.kind === 'wait' && /Тихие|не дома/.test(l.text)) ev.push({ m: l.m, c: 'w', t: l.text });
   ev.sort((a, b) => a.m - b.m || (a.c === 'n') - (b.c === 'n'));
   ev.forEach(e => e.hm = T(e.m));
@@ -808,7 +829,7 @@ function dayEvents(k) {
 function mini(e) {
   if (!e) { $('pmini').innerHTML = '<div class="small">Уведомлений пока нет. Здесь появится то, что вы увидели бы на экране.</div>'; return; }
   $('pmini').innerHTML = '<div class="bh"><i>П</i><span>Помню · ' + esc(e.hm) + '</span></div><b>' + esc(e.f.titles.length > 1 ? 'Не забудьте: ' + e.f.titles.map(t => t.toLowerCase()).join(' и ') : e.f.titles[0]) + '</b>' +
-    (e.f.titles.some(t => /прогулк/i.test(t)) ? '<div>поводок · пакеты · воду · ключи</div>' : '') + '<div class="small" style="margin-top:4px">' + esc(e.f.why) + '</div>';
+    (e.f.titles.some(t => /Собраться/.test(t)) ? '<div>' + esc(P.itemsForWeather(TRIP_ITEMS, null).take.join(' · ').toLowerCase()) + '</div>' : '') + '<div class="small" style="margin-top:4px">' + esc(e.f.why) + '</div>';
 }
 function drawDay(upTo) {
   const k = +$('pday').value, d = REAL[k], ev = dayEvents(k);

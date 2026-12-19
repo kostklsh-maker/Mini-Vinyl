@@ -1,7 +1,8 @@
 /*
  * Помню — «прогон» реальных дней через движок.
  * Данные: по строке на сутки, один символ на минуту (без координат).
- *   loc:  h дом · w работа · p место прогулок · s магазин · c, d другие частые места · t станция/остановка · o в пути
+ *   loc:  h дом · w работа · p Библиотека (прогулка рядом с домом) · c, d Парк (длинные прогулки)
+ *         s место ~315 м (похоже на короткий выгул перед работой) · t станции и остановки по пути на работу · o в пути
  *   wifi: 1 — виден домашний Wi-Fi
  *   mot:  s на месте · f пешком · v транспорт
  *   acc:  a ≤30 м · b ≤100 м · c хуже
@@ -33,6 +34,7 @@
     return out;
   }
 
+  const TRIP_NOTE = 'Когда приду домой, собраться перед выходом: пакетики, питьё, синтезатор (если нет дождя), табак, зажигалка';
   const TYPES = {
     after_night: 'После ночной смены',
     night: 'Перед ночной сменой',
@@ -67,7 +69,7 @@
       const seg = loc.slice(j, k), mseg = mot.slice(j, k);
       res.push({
         start: j, end: k, dur: k - j,
-        park: (seg.match(/p/g) || []).length,
+        lib: (seg.match(/p/g) || []).length, park: (seg.match(/[cd]/g) || []).length,
         work: seg.includes('w'), transit: /t/.test(seg),
         walk: (mseg.match(/f/g) || []).length, veh: (mseg.match(/v/g) || []).length
       });
@@ -89,30 +91,46 @@
     return res;
   }
 
-  // Прогулка с собакой: 15–150 минут, без работы и станций, пешком или через место прогулок
+  // Прогулки с собакой. Виды:
+  //   park    — длинная, через Парк;  library — у Библиотеки рядом с домом;  walk — пешком по другому маршруту;
+  //   short   — короткий выгул 5–15 минут, после которого в течение двух часов начинается смена
   function walks(days, sh) {
-    return outings(days)
-      .filter(o => !o.work && !o.transit && o.dur >= 15 && o.dur <= 150 && o.veh <= 5 && (o.park >= 5 || o.walk >= 8))
-      .map(o => Object.assign(o, { type: dayTypeAt(sh, o.start) }));
+    const res = [];
+    for (const o of outings(days)) {
+      if (o.work || o.transit || o.dur > 150 || o.veh > 5) continue;
+      let kind = null;
+      if (o.dur >= 15 && o.park >= 5) kind = 'park';
+      else if (o.dur >= 15 && o.lib >= 5) kind = 'library';
+      else if (o.dur >= 5 && o.dur < 15 && sh.some(s => s.start >= o.end && s.start - o.end <= 120)) kind = 'short';
+      else if (o.dur >= 15 && o.walk >= 8) kind = 'walk';
+      if (kind) res.push(Object.assign(o, { kind, type: dayTypeAt(sh, o.start) }));
+    }
+    return res;
   }
+  const KINDS = { park: 'Парк, длинная', library: 'у Библиотеки', walk: 'другой маршрут', short: 'короткий выгул перед сменой' };
 
   // Распорядок прогулок отдельно для каждого типа дня
   function learn(ws, nDays) {
     const slots = [];
     for (const type in TYPES) {
-      const mins = ws.filter(w => w.type === type).map(w => ({ m: w.start % DAY, day: Math.floor(w.start / DAY) })).sort((a, b) => a.m - b.m);
-      const groups = [];
-      for (const x of mins) {
-        const g = groups[groups.length - 1];
-        if (g && x.m - g[g.length - 1].m < 120) g.push(x); else groups.push([x]);
-      }
-      for (const g of groups) {
-        // слот — только если так было минимум в два разных дня
-        if (new Set(g.map(x => x.day)).size < 2) continue;
-        const v = g.map(x => x.m);
-        const med = v[Math.floor(v.length / 2)];
-        const q1 = v[Math.floor((v.length - 1) * 0.25)], q3 = v[Math.ceil((v.length - 1) * 0.75)];
-        slots.push({ type, label: TYPES[type], median: med, spread: Math.max(10, Math.round((q3 - q1) / 2)), count: g.length, hm: P.hm(med) });
+      for (const kind of ['walk', 'short']) {
+        const mins = ws.filter(w => w.type === type && (kind === 'short') === (w.kind === 'short'))
+          .map(w => ({ m: w.start % DAY, day: Math.floor(w.start / DAY), kind: w.kind })).sort((a, b) => a.m - b.m);
+        const groups = [];
+        for (const x of mins) {
+          const g = groups[groups.length - 1];
+          if (g && x.m - g[g.length - 1].m < 120) g.push(x); else groups.push([x]);
+        }
+        for (const g of groups) {
+          // слот — только если так было минимум в два разных дня
+          if (new Set(g.map(x => x.day)).size < 2) continue;
+          const v = g.map(x => x.m);
+          const med = v[Math.floor(v.length / 2)];
+          const q1 = v[Math.floor((v.length - 1) * 0.25)], q3 = v[Math.ceil((v.length - 1) * 0.75)];
+          const cnt = {}; g.forEach(x => cnt[x.kind] = (cnt[x.kind] || 0) + 1);
+          const where = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+          slots.push({ type, kind, where, whereLabel: KINDS[where], to: { park: ' в Парк', library: ' к Библиотеке' }[where] || '', label: TYPES[type], median: med, spread: Math.max(kind === 'short' ? 5 : 10, Math.round((q3 - q1) / 2)), count: g.length, hm: P.hm(med) });
+        }
       }
     }
     return slots;
@@ -150,7 +168,7 @@
     eng.setRoutine(slots);
     const notes = []; let seq = 1;
     const add = (text, m) => { const n = Object.assign(P.parseNote(text, base + m * 60000), { id: seq++, status: 'active', created: base + m * 60000 }); notes.push(n); eng.setNotes(notes); return n; };
-    const map = { h: 'home', w: 'work', p: 'park', s: 'shop' }, accM = { a: 20, b: 60, c: 150 }, motM = { s: 'still', f: 'walking', v: 'in_vehicle' };
+    const map = { h: 'home', w: 'work', p: 'library', c: 'park', d: 'park' }, accM = { a: 20, b: 60, c: 150 }, motM = { s: 'still', f: 'walking', v: 'in_vehicle' };
     let pl, ss, mo, ac, awaySince = null, noteForTrip = false;
     for (let m = from; m < to; m++) {
       t = base + m * 60000;
@@ -164,7 +182,7 @@
       if (gp !== pl || (gp && a !== ac)) { pl = gp; ac = a; eng.signal({ type: 'gps', place: gp, accuracy: a }); }
       if (w !== ss) { ss = w; eng.signal({ type: 'wifi', ssid: w }); }
       // Ушёл из дома больше чем на 20 минут — пользователь надиктовал «когда приду домой…»
-      if (loc[m] !== 'h') { if (awaySince === null) awaySince = m; if (!noteForTrip && m - awaySince >= 20 && !notes.some(n => n.trip && n.status === 'active')) { add('Когда приду домой, собрать на прогулку: поводок, пакеты, воду и ключи', m).trip = true; tripNotes.push(m); noteForTrip = true; } }
+      if (loc[m] !== 'h') { if (awaySince === null) awaySince = m; if (!noteForTrip && m - awaySince >= 20 && !notes.some(n => n.trip && n.status === 'active')) { add(opts.tripNote || TRIP_NOTE, m).trip = true; tripNotes.push(m); noteForTrip = true; } }
       else { awaySince = null; noteForTrip = false; }
       eng.tick();
     }
@@ -182,7 +200,7 @@
     return { shifts: sh, walks: ws, slots, fired, log, returns, wrong, tripNotes, stays: stays(days) };
   }
 
-  const api = { shifts, dayTypeAt, outings, stays, walks, learn, replay, TYPES };
+  const api = { TRIP_NOTE, KINDS, shifts, dayTypeAt, outings, stays, walks, learn, replay, TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PomnyuReplay = api;
 })(typeof self !== 'undefined' ? self : this);
