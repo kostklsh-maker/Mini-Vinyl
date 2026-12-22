@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Помню</string>
+    <string name="sc_voice">Надиктовать</string>
+    <string name="sc_voice_long">Надиктовать напоминание</string>
+    <string name="sc_add">Новое напоминание</string>
+</resources>
