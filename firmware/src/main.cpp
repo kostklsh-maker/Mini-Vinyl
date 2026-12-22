@@ -13,6 +13,7 @@
 #include <FastLED.h>
 #include <AudioFileSourceSD.h>
 #include <AudioFileSourceID3.h>
+#include <AudioFileSourceBuffer.h>
 #include <AudioGeneratorMP3.h>
 #include <AudioOutputI2S.h>
 
@@ -33,8 +34,11 @@ const int   RING_DIR = 1;            // 1 или -1: поменяйте, есл�
 const float RING_RPS = 33.333f / 60; // обороты в секунду, как у винила
 const uint8_t LED_BRIGHT = 60;       // общая яркость 0..255
 const int   VOL_STEPS = 20;          // шагов громкости
-const float VOL_MAX_GAIN = 1.0f;     // усиление на максимуме (ESP8266Audio: 0..4)
+const float VOL_MAX_GAIN = 0.8f;     // усиление на максимуме (0..4). 0,8 — запас по току USB; если не сбрасывается и мало громкости — поднять до 1,0
 const uint32_t NFC_PERIOD_MS = 400;  // опрос метки
+const uint16_t NFC_TIMEOUT_MS = 50;  // сколько ждать ответа метки за один опрос (держит шину I2C)
+const uint32_t AUDIO_BUF = 8192;     // буфер между картой и декодером, байт (~0,5 с при 128 кбит/с)
+const uint32_t VOL_SAVE_MS = 2000;   // громкость пишется во флеш через 2 с после последнего поворота
 const int   NFC_MISSES = 2;          // столько пропусков подряд = пластинку сняли
 const CRGB  COLOR_DEFAULT = CRGB(255, 150, 60);
 
@@ -58,6 +62,7 @@ Preferences prefs;
 Adafruit_PN532 nfc(PIN_NFC_IRQ, PIN_NFC_RST, &Wire);
 
 AudioFileSourceSD *srcFile = nullptr;
+AudioFileSourceBuffer *srcBuf = nullptr;
 AudioFileSourceID3 *srcId3 = nullptr;
 AudioGeneratorMP3 *mp3 = nullptr;
 AudioOutputI2S *out = nullptr;
@@ -65,6 +70,8 @@ AudioOutputI2S *out = nullptr;
 // шина I2C общая для PN532 и ручки: обращения с двух ядер — только под мьютексом
 SemaphoreHandle_t i2cLock;
 struct I2CGuard { I2CGuard() { xSemaphoreTake(i2cLock, portMAX_DELAY); } ~I2CGuard() { xSemaphoreGive(i2cLock); } };
+// основной цикл кормит звук и не должен ждать шину: если она занята считывателем — пропускаем этот опрос
+struct I2CTry { bool ok; I2CTry() { ok = xSemaphoreTake(i2cLock, 0) == pdTRUE; } ~I2CTry() { if (ok) xSemaphoreGive(i2cLock); } };
 
 // метка: пишет задача NFC (ядро 0), читает loop (ядро 1)
 portMUX_TYPE nfcMux = portMUX_INITIALIZER_UNLOCKED;
@@ -77,7 +84,7 @@ void nfcTask(void *) {
   for (;;) {
     uint8_t uid[8]; uint8_t len = 0;
     bool ok;
-    { I2CGuard g; ok = nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &len, 120); }
+    { I2CGuard g; ok = nfc.readPassiveTargetID(PN532_MIFARE_ISO14443A, uid, &len, NFC_TIMEOUT_MS); }
     if (ok && len > 0) {
       char buf[24] = "";
       for (int i = 0; i < len && i < 10; i++) sprintf(buf + 2 * i, "%02X", uid[i]);
@@ -157,6 +164,7 @@ void applyOutputMode() {
 void stopAudio() {
   if (mp3) { if (mp3->isRunning()) mp3->stop(); delete mp3; mp3 = nullptr; }
   if (srcId3) { delete srcId3; srcId3 = nullptr; }
+  if (srcBuf) { delete srcBuf; srcBuf = nullptr; }
   if (srcFile) { delete srcFile; srcFile = nullptr; }
 }
 
@@ -165,17 +173,20 @@ bool startTrack(uint32_t pos = 0) {
   if (trackIdx < 0 || trackIdx >= (int)playlist.size()) return false;
   srcFile = new AudioFileSourceSD(playlist[trackIdx].c_str());
   if (!srcFile->isOpen()) { Serial.printf("не открыть %s\n", playlist[trackIdx].c_str()); stopAudio(); return false; }
+  if (pos > 0) srcFile->seek(pos, SEEK_SET);
+  srcBuf = new AudioFileSourceBuffer(srcFile, AUDIO_BUF);
   mp3 = new AudioGeneratorMP3();
   bool ok;
-  if (pos > 0) { srcFile->seek(pos, SEEK_SET); ok = mp3->begin(srcFile, out); }
-  else { srcId3 = new AudioFileSourceID3(srcFile); ok = mp3->begin(srcId3, out); }
+  if (pos > 0) ok = mp3->begin(srcBuf, out);
+  else { srcId3 = new AudioFileSourceID3(srcBuf); ok = mp3->begin(srcId3, out); }
   applyVolume();
   Serial.printf("играет %s (с %u)\n", playlist[trackIdx].c_str(), (unsigned)pos);
   return ok;
 }
 
 void pauseAudio() {
-  resumePos = srcFile ? srcFile->getPos() : 0;
+  uint32_t ahead = srcBuf ? srcBuf->getFillLevel() : 0;         // сколько буфер прочитал наперёд
+  resumePos = srcFile ? (srcFile->getPos() > ahead ? srcFile->getPos() - ahead : 0) : 0;
   stopAudio();
   state = PAUSED;
 }
@@ -186,8 +197,10 @@ int16_t encLast = 0;
 int encAcc = 0;
 uint8_t btnIdle = 1;                 // уровень «кнопка отпущена», запоминается при старте
 
-bool encRead(uint8_t reg, uint8_t *buf, int n) {
-  I2CGuard g;
+bool encRead(uint8_t reg, uint8_t *buf, int n, bool wait = false) {
+  if (wait) xSemaphoreTake(i2cLock, portMAX_DELAY);
+  else if (xSemaphoreTake(i2cLock, 0) != pdTRUE) return false;       // шина занята — не ждём
+  struct Rel { ~Rel() { xSemaphoreGive(i2cLock); } } rel;
   Wire.beginTransmission(ENC_ADDR); Wire.write(reg);
   if (Wire.endTransmission(false) != 0) return false;
   if (Wire.requestFrom((int)ENC_ADDR, n) != n) return false;
@@ -198,9 +211,10 @@ bool encRead(uint8_t reg, uint8_t *buf, int n) {
 void encSetColor(CRGB c) {
   static CRGB last(1, 2, 3);
   if (c == last) return;
+  I2CTry g;
+  if (!g.ok) return;                                 // шина занята — попробуем в следующий раз
   last = c;
   for (uint8_t idx = 1; idx <= 2; idx++) {           // у модуля два диода SK6812
-    I2CGuard g;
     Wire.beginTransmission(ENC_ADDR);
     Wire.write(0x30); Wire.write(idx); Wire.write(c.r); Wire.write(c.g); Wire.write(c.b);
     Wire.endTransmission();
@@ -217,15 +231,18 @@ int encSteps() {                     // шагов громкости с про�
 }
 
 bool encPressed() {
+  static bool last = false;
   uint8_t b;
-  if (!encOk || !encRead(0x20, &b, 1)) return false;
-  return b != btnIdle;
+  if (!encOk) return false;
+  if (encRead(0x20, &b, 1)) last = (b != btnIdle);   // шина занята — считаем, что состояние не изменилось
+  return last;
 }
 
 enum Press { NONE, CLICK, DOUBLE, LONG };
 Press readButton() {
   static bool down = false, longSent = false; static uint32_t tDown = 0, tUp = 0; static int clicks = 0;
-  bool now = encPressed(); uint32_t t = millis();
+  static uint32_t lastPoll = 0; static bool now = false; uint32_t t = millis();
+  if (t - lastPoll >= 15) { lastPoll = t; now = encPressed(); }
   if (now && !down) { down = true; tDown = t; longSent = false; }
   if (down && now && !longSent && t - tDown > 800) { longSent = true; clicks = 0; return LONG; }
   if (!now && down) { down = false; if (!longSent && t - tDown > 25) { clicks++; tUp = t; } }
@@ -294,7 +311,7 @@ void setup() {
   i2cLock = xSemaphoreCreateMutex();
   FastLED.addLeds<WS2812B, PIN_LED, GRB>(leds, RING_N);
   FastLED.setBrightness(LED_BRIGHT);
-  FastLED.setMaxPowerInVoltsAndMilliamps(5, 350);
+  FastLED.setMaxPowerInVoltsAndMilliamps(5, 300);
   FastLED.clear(true);
 
   prefs.begin("minivinyl", false);
@@ -305,7 +322,7 @@ void setup() {
   if (!SD.begin(PIN_SD_CS)) Serial.println("карта памяти не найдена");
   else loadTags();
 
-  out = new AudioOutputI2S();
+  out = new AudioOutputI2S(0, AudioOutputI2S::EXTERNAL_I2S, 16);   // 16 DMA-буферов ≈ 46 мс запаса звука
   out->SetPinout(PIN_I2S_BCLK, PIN_I2S_LRC, PIN_I2S_DOUT);
   applyVolume();
 
@@ -313,7 +330,7 @@ void setup() {
   Wire.setClock(100000);
   { uint8_t b[2];
     encOk = true;
-    if (encRead(0x10, b, 2)) { encLast = (int16_t)(b[0] | (b[1] << 8)); encRead(0x20, &btnIdle, 1); }
+    if (encRead(0x10, b, 2, true)) { encLast = (int16_t)(b[0] | (b[1] << 8)); encRead(0x20, &btnIdle, 1, true); }
     else { encOk = false; Serial.println("ручка M5Stack Unit Encoder не отвечает"); } }
   nfc.begin();
   if (!nfc.getFirmwareVersion()) Serial.println("PN532 не отвечает");
@@ -342,12 +359,13 @@ void loop() {
   wasPresent = present; lastUid = uid;
 
   // ручка: поворот — громкость (опрос модуля раз в 30 мс)
-  static uint32_t lastEnc = 0; int d = 0;
+  static uint32_t lastEnc = 0, volDirty = 0; int d = 0;
   if (millis() - lastEnc >= 30) { lastEnc = millis(); d = encSteps(); }
   if (d) {
     volume = constrain(volume + d, 0, VOL_STEPS);
-    applyVolume(); prefs.putInt("vol", volume);
+    applyVolume(); volDirty = millis();
   }
+  if (volDirty && millis() - volDirty > VOL_SAVE_MS) { prefs.putInt("vol", volume); volDirty = 0; }
   // ручка: нажатие — пауза, двойное — следующий трек, долгое — вибродинамик / AUX
   switch (readButton()) {
     case CLICK:

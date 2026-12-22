@@ -182,7 +182,8 @@ def make_body():
     # горло трубы: канал из корпуса в раструб
     m -= cyl(SPIG_R + P["fit"], Z_DECK - 1, Z_TOP + 1, H[0], H[1])
     # лицо: окно ручки громкости, два винта держателя, декоративные «прорези» (глухие)
-    m -= prism_y(CrossSection.circle(13.7).translate([0, ENC_Z]), -HB - 1, -HB + P["wall"] + 1)
+    win = teardrop(13.7) ^ CrossSection.square([60, 60], True).translate([0, -15.5 + 30])   # «капля»: печать декой вниз без нависания
+    m -= prism_y(win.translate([0, ENC_Z]), -HB - 1, -HB + P["wall"] + 1)
     for sx in (-1, 1):
         m -= prism_y(CrossSection.circle(1.7, 24).translate([sx * ENC_SCR, ENC_Z]), -HB - 1, -HB + P["wall"] + 1)
     # задняя стенка: USB-C (плата стоит на ребре — разъём вертикально), AUX, microSD  (u = −x)
@@ -302,7 +303,7 @@ def make_enc_holder():
     t, f = P["wall"], 1.6
     rk = kd / 2 + 1.5                                                    # зазор вокруг ручки: в нём светятся диоды модуля
     m = cyl(13.5, 0, t + 0.1) + ext(rrect(ENC_SCR + 3.5, h / 2 + 2.2, 3), t, t + f)
-    m += ext(rrect(w / 2 + 2.2, h / 2 + 2.2, 2), t + f, t + f + d)
+    m += ext(rrect(ENC_SCR + 3.5, h / 2 + 2.2, 3), t + f, t + f + d)          # сплошные «уши» до стола: без нависаний
     for sx in (-1, 1):
         m += cyl(3.5, t + f, t + f + d, sx * ENC_SCR, 0)
         m -= cyl(1.7, -1, t + f + d + 1, sx * ENC_SCR, 0)
@@ -401,7 +402,7 @@ def make_column():
 def make_foot():
     """Латунная ножка-«булка». Локально: z = 0 — стол, верх (фланец) — под основанием."""
     hf = 8.0 - Z_GND
-    pr = [(0, 7.0), (1.5, 8.6), (4.0, 9.4), (6.5, 8.6), (hf - 2.8, 6.6), (hf - 2.0, 6.3), (hf - 1.2, 7.6), (hf, 7.6)]
+    pr = [(0, 7.0), (1.5, 8.6), (4.0, 9.4), (6.0, 8.6), (hf - 2.8, 6.6), (hf - 2.0, 6.3), (hf - 1.2, 7.6), (hf, 7.6)]
     return poly([(0.0, 0.0)] + [(r, z) for z, r in pr] + [(0.0, hf)]).revolve(64)
 
 def make_spiral_grille(R=17.0):
@@ -485,13 +486,14 @@ def make_pipes():
     return flat_back(union(parts))
 
 def make_bulb_socket():
-    return cyl(3.6, 0, 1.6, seg=32) + cyl(2.9, 1.6, 6.0, seg=32) + cyl(3.3, 3.2, 4.2, seg=32) - cyl(1.4, 2.0, 7, seg=16)
+    """Патрон: лампа садится плоским дном в гнездо Ø5,5 глубиной 1,2 (на каплю клея)."""
+    return cyl(4.2, 0, 1.6, seg=40) + cyl(3.7, 1.6, 6.0, seg=40) + cyl(4.1, 3.0, 4.0, seg=40) - cyl(2.75, 4.8, 7, seg=32)
 
 def make_bulb():
     """Лампа Эдисона (прозрачный пластик). Локально: цоколь вниз, штырь в патрон."""
     pr = [(0, 2.6), (2.5, 2.6), (3.2, 2.4), (5.5, 3.6), (9.0, 4.6), (12.5, 4.4), (15.0, 3.2), (16.6, 1.6), (17.2, 0.0)]
     m = poly([(0.0, 0.0)] + [(r, z) for z, r in pr]).revolve(48)
-    return m + cyl(1.25, -2.0, 0.2, seg=16)
+    return m
 
 def make_soundbox():
     """Мембранная коробка на конце тонарма: диск с розеткой. Локально: спина на z = 0."""
@@ -583,6 +585,7 @@ def make_diffuser():
     m = (cyl(ro, Z_TOP, zf, seg=128) - cyl(r0, Z_TOP - 1, zf + 1, seg=128)) + (cyl(ro, zf, zt, seg=128) - cyl(rg, zf - 1, zt + 1, seg=128))
     m -= cyl(ro - 0.6, Z_TOP - 1, zf - 0.8, seg=128) - cyl(r0 + 0.6, Z_TOP - 2, zf, seg=128)
     m -= cyl(ro - 0.6, Z_TOP - 1, zt - 0.8, seg=128) - cyl(rg + 0.6, Z_TOP - 2, zt, seg=128)
+    m += cyl(28.6, Z_TOP, zf - 0.79, seg=128) - cyl(27.8, Z_TOP - 1, zf, seg=128)   # перегородка: мосты потолка ≤ 5 мм
     return m
 
 def make_platter():
@@ -597,8 +600,8 @@ def make_platter():
 def make_riser():
     """Стойка трубы: шип в деку, фланец, труба, шип под колено."""
     z0 = Z_TOP
-    m = cyl(SPIG_R, Z_DECK + 0.2, z0 + 0.1) + cyl(TUBE_R + 3.5, z0, z0 + 2) + cyl(TUBE_R + 3.5, z0 + 2, z0 + 5.5, r2=TUBE_R)
-    m += cyl(TUBE_R, z0 + 5.5, z0 + RISER_L - 2) + cyl(TUBE_R, z0 + RISER_L - 2, z0 + RISER_L, r2=SPIG_R)
+    m = cyl(SPIG_R, Z_DECK + 0.2, z0 + 0.1) + cyl(TUBE_R + 3.5, z0, z0 + 2) + cyl(TUBE_R + 3.5, z0 + 2, z0 + 6.5, r2=TUBE_R)
+    m += cyl(TUBE_R, z0 + 6.5, z0 + RISER_L - 3) + cyl(TUBE_R, z0 + RISER_L - 3, z0 + RISER_L, r2=SPIG_R)
     m += cyl(SPIG_R, z0 + RISER_L, z0 + RISER_L + SPIG_L)
     return (m - cyl(BORE_R, Z_DECK - 1, z0 + RISER_L + SPIG_L + 1)).translate([H[0], H[1], 0])
 
@@ -637,7 +640,7 @@ def bell_local():
     def ring(z, inner):
         t = max(0.0, (z - neck) / (BELL_L - neck))
         r = TUBE_R + (BELL_R - TUBE_R) * (math.exp(kexp * t) - 1) / (math.exp(kexp) - 1)
-        r = r * (1 + 0.09 * t * t * petal)
+        r = r * (1 + 0.07 * t * t * petal)
         if inner:
             r = r - (1.6 + (TUBE_R - BORE_R - 1.6) * max(0.0, 1 - 5 * t))
         return np.column_stack([r * np.cos(th), r * np.sin(th), np.full(n, z)])
@@ -649,7 +652,7 @@ def bell_local():
     def rad(z, a):
         t = max(0.0, (z - neck) / (BELL_L - neck))
         r = TUBE_R + (BELL_R - TUBE_R) * (math.exp(kexp * t) - 1) / (math.exp(kexp) - 1)
-        return r * (1 + 0.09 * t * t * abs(math.sin(4 * a)) ** 0.7)
+        return r * (1 + 0.07 * t * t * abs(math.sin(4 * a)) ** 0.7)
     deco = []
     for k in range(8):                                            # швы по впадинам лепестков + заклёпки
         a = math.pi / 4 * k
@@ -674,14 +677,14 @@ def make_bell():
 
 def make_arm():
     """Тонарм: хомут на стойке трубы, короткая штанга и головка над краем диска."""
-    z0, z1 = Z_TOP + 5.7, Z_TOP + 12.7
+    z0, z1 = Z_TOP + 6.7, Z_TOP + 13.7
     d = (C - H) / np.linalg.norm(C - H)
     head = C - d * 37.0
     n = np.array([-d[1], d[0]])
     s0, s1 = H + d * (TUBE_R + 1.5), head - d * 1.6
     beam = poly([s0 + n * 2.6, s0 - n * 2.6, s1 - n * 2.6, s1 + n * 2.6])
     m = ext(beam, z0, z1 - 1.5) + cyl(TUBE_R + 3.0, z0, z1, H[0], H[1])
-    m += cyl(TUBE_R + 3.6, z1 - 1.2, z1, H[0], H[1])
+    m += cyl(TUBE_R + 3.0, z1 - 1.8, z1 - 1.2, H[0], H[1], r2=TUBE_R + 3.6) + cyl(TUBE_R + 3.6, z1 - 1.2, z1, H[0], H[1])
     return m - cyl(TUBE_R + 0.2, z0 - 1, z1 + 1, H[0], H[1])
 
 # ------------------------------------------------------------------ макеты покупных деталей (для проверки места)
@@ -766,7 +769,7 @@ def build():
     # лампы Эдисона на деке справа
     for i, by in enumerate((-32.0, -20.0, -8.0)):
         add(f"socket{i+1}", "Патрон лампы", "gold", make_bulb_socket().translate([48.0, by, Z_TOP]), (0, 0, 26), None, "socket")
-        add(f"bulb{i+1}", "Лампа Эдисона", "clear", make_bulb().translate([48.0, by, Z_TOP + 6.0]), (0, 0, 44), None, "bulb")
+        add(f"bulb{i+1}", "Лампа Эдисона", "clear", make_bulb().translate([48.0, by, Z_TOP + 4.8]), (0, 0, 44), None, "bulb")
     w, h, d, kd = P["m5enc"]
     add("enc_cap", "Крышка держателя ручки", "white", xf(make_enc_cap(), [(-1, 0, 0), (0, 0, 1), (0, 1, 0)], (0, -HB + P["wall"] + 1.6 + d, ENC_Z)), (0, 46, 0), None, "enc_cap")
     # крепёж электроники
@@ -783,7 +786,7 @@ def build():
     dd = (C - H) / np.linalg.norm(C - H); head = C - dd * 37.0
     sb = make_soundbox().translate([0, 0, -1.6])
     nrm = np.array([dd[0], dd[1], 0.0]); side = np.array([-dd[1], dd[0], 0.0])
-    add("soundbox", "Мембранная коробка", "gold", xf(sb, [side, (0, 0, 1), nrm], (head[0], head[1], Z_TOP + 11.6)), (0, 0, 76), None, "soundbox")
+    add("soundbox", "Мембранная коробка", "gold", xf(sb, [side, (0, 0, 1), nrm], (head[0], head[1], Z_TOP + 12.6)), (0, 0, 76), None, "soundbox")
     add("elbow", "Колено трубы", "gold", make_elbow(), (0, 0, 88))
     add("bell", "Раструб", "gold", make_bell(), (-38, -38, 140), None, "bell")
     return parts
@@ -796,7 +799,7 @@ LOCAL = dict(column=make_column, enc_cap=make_enc_cap,
              panel=make_panel, dial=make_dial_face, grille=lambda: make_spiral_grille(15.5),
              gear1=lambda: make_gear(10.0, 16), gear2=lambda: make_gear(7.5, 12),
              tank=make_tank, gauge=make_gauge, gauge_face=make_gauge_face, pipes=make_pipes,
-             socket=make_bulb_socket, bulb=lambda: make_bulb().translate([0, 0, 2.0]), soundbox=make_soundbox,
+             socket=make_bulb_socket, bulb=make_bulb, soundbox=make_soundbox,
              rim=lambda: make_rim(), clamp=make_clamp,
              enc_holder=lambda: make_enc_holder().rotate([180, 0, 0]),
              esp_cap=lambda: make_esp_cap().rotate([180, 0, 0]),
