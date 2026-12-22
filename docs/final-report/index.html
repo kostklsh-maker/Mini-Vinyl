@@ -1,0 +1,253 @@
+<title>Mini-Vinyl: финальный отчёт</title>
+<meta name="claude:search" content="Финальный отчёт проекта стимпанк-граммофона Mini-Vinyl перед сборкой и печатью: электроника на ESP32 с NFC-пластинками, эмуляция прошивки по времени, проверка питания, частот и полей, проверка деталей корпуса на печать и раскладка по столам Bambu A1. Страница-отчёт с навигацией по разделам, таблицами и чек-листом.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf7f0,#16100d);--ink:light-dark(#261612,#f1e6d8);--mute:light-dark(#6d5a50,#bba796);
+--wood:#4a1a14;--brass:light-dark(#9b7424,#d9b25c);--line:light-dark(#e4d8c8,#3a2a22);--card:light-dark(#fff,#1f1612);
+--ok:light-dark(#2f7d4f,#6cc58e);--warn:light-dark(#a15c00,#f0b45a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2{font-family:"Playfair Display",Georgia,serif;line-height:1.08;margin:0 0 .5em;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:18px;margin:1.4em 0 .4em}
+p{max-width:70ch;margin:.4em 0 .8em}
+.hero{background:var(--wood);color:#f4e7d4;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.5rem)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{color:#f4e7d4}.hero p{color:#e2cdb5}
+.hero img{width:100%;border-radius:10px;background:#e7ddd0}
+.verdict{display:grid;gap:10px;margin-top:18px}
+.verdict div{display:flex;gap:10px;align-items:baseline}
+.verdict b{color:#e9c46a;font-size:22px;font-family:"Playfair Display",Georgia,serif;flex:none;width:2.6em}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding-block:10px;max-width:1180px;margin:0 auto}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:999px;border:1px solid var(--line);font-size:14px}
+.scroll a:hover,.scroll a:focus-visible{border-color:var(--brass);outline:none;color:var(--brass)}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+section{border-bottom:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--card)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:10px 0 18px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.pill.ok{background:light-dark(#e3f3e9,#173322)}.pill.warn{background:light-dark(#fbefdc,#3a2a12)}.pill.bad{background:light-dark(#fbe4e2,#3a1714)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.bars div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 5em;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.bars i{display:block;height:14px;border-radius:3px;background:var(--brass)}
+.bars i.r{background:var(--bad)}
+.bars span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.big{font-family:"Playfair Display",Georgia,serif;font-size:clamp(30px,4vw,44px);line-height:1}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:16px;margin:12px 0 18px}
+.figs div{border-top:3px solid var(--brass);padding-top:8px}
+.figs small{display:block;color:var(--mute);font-size:13.5px}
+ol.check li,ul li{margin:.35em 0;max-width:75ch}
+code{font-size:14px;overflow-wrap:anywhere;background:light-dark(#f2eadf,#2a1f1a);padding:1px 5px;border-radius:4px}
+figure{margin:0}figure img{width:100%;border-radius:10px;border:1px solid var(--line);background:#e7ddd0}
+figcaption{color:var(--mute);font-size:13.5px;margin-top:6px}
+.note{color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bars div{grid-template-columns:minmax(0,1fr) 4.5em}.bars div i{grid-column:1/-1;grid-row:2}}
+</style>
+
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <h1>Mini-Vinyl готов к печати и сборке</h1>
+      <p>Стимпанк-граммофон на ESP32: кладёте NFC-пластинку на штырёк — свет бежит по кругу, звучит трек с карты памяти через вибродинамик или AUX. Перед получением деталей прогнал эмуляцию прошивки, проверку питания, частот и полей, и проверку всех 46 печатных деталей (34 разных).</p>
+      <div class="verdict">
+        <div><b>3</b><span>ошибки найдены и исправлены в прошивке: из-за них звук прерывался бы до 57 раз в минуту</span></div>
+        <div><b>8</b><span>мест в корпусе переделаны под печать без поддержек, столкновений деталей и электроники нет</span></div>
+        <div><b>5</b><span>вещей проверить руками при первом включении — список в разделе «Перед включением»</span></div>
+      </div>
+    </div>
+    <img src="assembled.png" alt="3D-модель граммофона в сборе: корпус красного дерева, латунный раструб, панель с циферблатом, шестерни и лампы">
+  </div>
+</header>
+
+<nav aria-label="Разделы отчёта"><div class="scroll band" style="padding-block:0">
+  <a href="#summary">Итог</a><a href="#electronics">Электроника</a><a href="#emulation">Эмуляция</a><a href="#fields">Поля и частоты</a><a href="#power">Питание</a><a href="#enclosure">Корпус</a><a href="#plates">Столы печати</a><a href="#checklist">Перед включением</a><a href="#files">Файлы</a>
+</div></nav>
+
+<main>
+<section id="summary" class="band"><div class="wrap">
+  <h2>Итог: что изменилось после проверки</h2>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>Где</th><th>Что было</th><th>Что сделано</th><th>Статус</th></tr></thead>
+    <tbody>
+      <tr><td>Прошивка</td><td>Основной цикл ждал шину I2C, пока PN532 искал метку (до 120 мс), а звуковой буфер пустеет за 23 мс</td><td>Цикл больше не ждёт шину, таймаут NFC 50 мс, буфер DMA 16 блоков (46 мс)</td><td><span class="pill ok">исправлено</span></td></tr>
+      <tr><td>Прошивка</td><td>Громкость писалась во флеш на каждом щелчке ручки — флеш останавливает процессор</td><td>Сохранение через 2 с после последнего поворота</td><td><span class="pill ok">исправлено</span></td></tr>
+      <tr><td>Прошивка</td><td>Нет буфера между картой и декодером: редкая задержка карты = провал звука</td><td>Буфер 8 КБ (≈0,5 с), пауза продолжает с точного места</td><td><span class="pill ok">исправлено</span></td></tr>
+      <tr><td>Питание</td><td>Пик всей схемы ≈1,5 А через одну цепь USB платы ESP32</td><td>Потолок громкости 0,8, предел кольца 300 мА, второй конденсатор у усилителя</td><td><span class="pill warn">проверить на столе</span></td></tr>
+      <tr><td>Корпус</td><td>Окно ручки, ножки, стойка, тонарм, держатель ручки, световое кольцо, лампы, лепестки раструба — нависания и слабая опора</td><td>Переделаны под печать без поддержек (подробно в разделе «Корпус»)</td><td><span class="pill ok">исправлено</span></td></tr>
+      <tr><td>Сборка модели</td><td>Новая версия геометрической библиотеки ломала генератор</td><td>Версия закреплена в <code>requirements.txt</code></td><td><span class="pill ok">исправлено</span></td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section id="electronics" class="band"><div class="wrap">
+  <h2>Электроника: карта выводов чистая</h2>
+  <p>Ни один вывод не занят дважды, нет выводов флеш-памяти и «только вход». Единственный загрузочный вывод — GPIO 5 (CS карты): модуль microSD подтягивает его к 3,3 В, плата стартует нормально. На шине I2C два устройства с разными адресами.</p>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>Модуль</th><th>Выводы ESP32</th><th>Питание</th><th>Замечание</th></tr></thead>
+    <tbody>
+      <tr><td>PN532 (NFC, адрес 0x24)</td><td>SDA 21, SCL 22, IRQ 32, RST 33</td><td>3V3</td><td>переключатели SEL0 = ON, SEL1 = OFF</td></tr>
+      <tr><td>Ручка M5Stack (0x40)</td><td>SDA 21, SCL 22 (Grove)</td><td>5 В</td><td><span class="warn">проверить, что на SDA/SCL ≤ 3,3 В</span></td></tr>
+      <tr><td>Модуль microSD</td><td>CS 5, SCK 18, MOSI 23, MISO 19</td><td>5 В (свой стабилизатор)</td><td>синий модуль из корзины — только от 5 В</td></tr>
+      <tr><td>MAX98357A → вибродинамик</td><td>BCLK 26, LRC 25, DIN 27, SD 4</td><td>5 В</td><td>SD прижимается к земле в режиме AUX</td></tr>
+      <tr><td>PCM5102A → AUX</td><td>BCK 26, LCK 25, DIN 27</td><td>5 В</td><td>SCK → GND, H3L → H, остальные → L</td></tr>
+      <tr><td>Кольцо WS2812 ×24</td><td>DIN 13 через 220–470 Ом</td><td>5 В + 1000 мкФ</td><td><span class="warn">сигнал 3,3 В на грани порога 3,5 В</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Свободны на будущее: GPIO 14, 16, 17 и 34/35 (только вход). Прошивка собирается: 15 % памяти, 37 % флеша.</p>
+</div></section>
+
+<section id="emulation" class="band"><div class="wrap">
+  <h2>Эмуляция прошивки: звук больше не прерывается</h2>
+  <p>Модель по времени с шагом 0,25 мс на минуту игры: звуковой буфер, задача NFC на втором ядре, ручка по I2C, два поворота громкости и девять нажатий в минуту, редкие задержки карты памяти. «Промахи NFC» — доля опросов, когда метка не прочиталась с первого раза (слабый контакт, наклон пластинки).</p>
+  <div class="grid2">
+    <div>
+      <h3>Провалов звука за минуту</h3>
+      <div class="bars">
+        <div><span>было, 0 % промахов</span><i class="r" style="width:44%"></i><span>25</span></div>
+        <div><span>было, 5 % промахов</span><i class="r" style="width:75%"></i><span>43</span></div>
+        <div><span>было, 25 % промахов</span><i class="r" style="width:100%"></i><span>57</span></div>
+        <div><span>стало, любые промахи</span><i style="width:0.5%"></i><span>0</span></div>
+      </div>
+    </div>
+    <div>
+      <h3>Тишины за минуту</h3>
+      <div class="bars">
+        <div><span>было, 0 % промахов</span><i class="r" style="width:5%"></i><span>0,2 с</span></div>
+        <div><span>было, 5 % промахов</span><i class="r" style="width:44%"></i><span>1,8 с</span></div>
+        <div><span>было, 25 % промахов</span><i class="r" style="width:100%"></i><span>4,2 с</span></div>
+        <div><span>стало, любые промахи</span><i style="width:0.5%"></i><span>0</span></div>
+      </div>
+    </div>
+  </div>
+  <p>Все 9 нажатий ручки распознаются в обеих версиях. Числа модели — оценки по документации ESP32 и библиотек, а не замер на плате; модель лежит в <code>tools/emulation/firmware_timing.py</code>.</p>
+</div></section>
+
+<section id="fields" class="band"><div class="wrap">
+  <h2>Поля и частоты: чтению метки ничего не мешает</h2>
+  <div class="figs">
+    <div><span class="big">3,3 мм</span><small>от метки до антенны PN532 при дальности около 35 мм — запас ×12</small></div>
+    <div><span class="big">5 мм</span><small>под антенной медь кольца WS2812: немного глушит поле, запас это покрывает</small></div>
+    <div><span class="big">26 мм</span><small>до магнита и стали вибродинамика: постоянное поле NFC не мешает, сталь далеко</small></div>
+    <div><span class="big">16 мм</span><small>ниже антенны стоит ESP32; Wi-Fi и Bluetooth выключены в прошивке</small></div>
+  </div>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>Сигнал</th><th>Частота</th><th>Риск</th></tr></thead>
+    <tbody>
+      <tr><td>Поле NFC (PN532)</td><td>13,56 МГц</td><td><span class="ok">гармоники других сигналов с ним не совпадают</span></td></tr>
+      <tr><td>SPI карты памяти</td><td>до 25 МГц</td><td><span class="ok">короткие провода у задней стенки</span></td></tr>
+      <tr><td>I2S (звук)</td><td>1,41 МГц</td><td><span class="ok">общий для усилителя и ЦАП, оба только принимают</span></td></tr>
+      <tr><td>Данные WS2812</td><td>800 кГц</td><td><span class="warn">шумит по питанию → 1000 мкФ у кольца</span></td></tr>
+      <tr><td>ШИМ класса D (MAX98357A)</td><td>≈300 кГц</td><td><span class="warn">шумит по питанию → 1000 мкФ у входа усилителя</span></td></tr>
+      <tr><td>I2C</td><td>100 кГц</td><td><span class="ok">PN532 и ручка делят шину через мьютекс</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Вибрация: вибродинамик трясёт основание, на котором стоят модули. После проверки закрепите разъёмы Dupont каплей термоклея. Ручка M5Stack механическая, магнит на неё не влияет. Штырёк под пластинку пластиковый; если заменять металлом — лучше латунь, чем сталь.</p>
+</div></section>
+
+<section id="power" class="band"><div class="wrap">
+  <h2>Питание: зарядник 2 А с запасом, узкое место — плата ESP32</h2>
+  <div class="bars">
+    <div><span>Усилитель → вибродинамик</span><i class="r" style="width:100%"></i><span>750 мА</span></div>
+    <div><span>Кольцо WS2812 (предел)</span><i style="width:40%"></i><span>300 мА</span></div>
+    <div><span>PN532 при опросе</span><i style="width:20%"></i><span>150 мА</span></div>
+    <div><span>ESP32</span><i style="width:16%"></i><span>120 мА</span></div>
+    <div><span>Модуль microSD</span><i style="width:13%"></i><span>100 мА</span></div>
+    <div><span>Ручка M5 и ЦАП</span><i style="width:7%"></i><span>55 мА</span></div>
+  </div>
+  <p>Обычный ток ≈0,4 А, худший пик ≈1,5 А, если всё совпадёт: громкий бас, белый свет и опрос метки. Весь ток идёт через диод или предохранитель между USB и выводом VIN на плате ESP32, а они обычно рассчитаны на 0,5–1 А. Поэтому потолок громкости в прошивке снижен до 0,8. Стабилизатор 3,3 В греется на ≈0,46 Вт — это нормально. Порт компьютера (0,5 А) годится только для прошивки.</p>
+  <p class="note">Если на басах плата перезагружается — уменьшите <code>VOL_MAX_GAIN</code>. Если всё стабильно, а громкости мало — поднимите до 1,0.</p>
+</div></section>
+
+<section id="enclosure" class="band"><div class="wrap">
+  <h2>Корпус: все детали печатаются без поддержек</h2>
+  <div class="grid2">
+    <figure><img src="right.png" alt="Правый бок граммофона: спиральная решётка, шестерни, бак, манометр и медные трубы"><figcaption>Правый бок — накладки печатаются плоской спиной на стол.</figcaption></figure>
+    <figure><img src="section.png" alt="Разрез корпуса с электроникой внутри, подписаны модули"><figcaption>Разрез: ни одна деталь не упирается в электронику.</figcaption></figure>
+  </div>
+  <h3>Что проверено для каждой из 34 разных деталей</h3>
+  <ul>
+    <li>Влезает в стол A1 (256 × 256 × 256 мм), цельная, без отдельных кусков.</li>
+    <li>Нет пересечений деталей между собой и с макетами электроники.</li>
+    <li>Нет наклонных нависаний круче 45°, кроме двух пограничных мест ниже; ровные мосты — не длиннее 6 мм.</li>
+    <li>Тонкие элементы не меньше 1,1 мм, кроме потолка светового кольца (0,8 мм, специально, чтобы светился).</li>
+  </ul>
+  <h3>Что переделано</h3>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>Деталь</th><th>Проблема</th><th>Решение</th></tr></thead>
+    <tbody>
+      <tr><td>Корпус</td><td>Верх круглого окна ручки Ø27 свисает при печати декой вниз</td><td>Окно-«капля» с мостом 8 мм, прячется под панелью</td></tr>
+      <tr><td>Ножки</td><td>Выпуклость под 50°</td><td>Профиль до 42°</td></tr>
+      <tr><td>Световое кольцо</td><td>Потолок 0,8 мм висел мостом 10 мм</td><td>Перегородка в невидимом месте: два моста по 5 мм</td></tr>
+      <tr><td>Держатель ручки</td><td>Боковые «уши» висели на 6 мм</td><td>Уши сплошные до стола</td></tr>
+      <tr><td>Стойка трубы</td><td>Переходы под 51°</td><td>Удлинённые конусы, тонарм поднят на 1 мм</td></tr>
+      <tr><td>Тонарм</td><td>Ступенька у хомута</td><td>Фаска 45°</td></tr>
+      <tr><td>Лампы</td><td>Стояли на штыре Ø2,5 (5 мм²) — упали бы при печати</td><td>Плоское дно Ø5,2, гнездо в патроне</td></tr>
+      <tr><td>Раструб</td><td>Лепестки у устья давали 49°</td><td>Выпуклость лепестков 9 → 7 %, теперь до 48°</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Пограничные места</b> печатаются, но с включённым обдувом 100 %: раструб у устья (48° на внутренней стороне лепестков, плюс кайма 5 мм), основание и световой стакан (фаски ровно 45°).</p>
+</div></section>
+
+<section id="plates" class="band"><div class="wrap">
+  <h2>Столы печати: 8 столов, около 220 г пластика</h2>
+  <p>Bambu Studio, A1, сопло 0,4 мм, слой 0,20 мм, PLA, без поддержек, AMS не нужен. Стенки 3 линии, заполнение 15 % (основание — 25 %). Граммы — оценка по объёму деталей; точное число покажет слайсер.</p>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>Стол</th><th>Пластик</th><th>Детали</th><th>≈ г</th><th>Настройки</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>коричневый</td><td>Корпус: стенки и дека одной деталью, декой вниз</td><td>63</td><td>—</td></tr>
+      <tr><td>2</td><td>коричневый</td><td>Основание с ложементами электроники</td><td>60</td><td>заполнение 25 %</td></tr>
+      <tr><td>3</td><td>золото</td><td>Раструб, стойка трубы, колено, тонарм, мембранная коробка</td><td>27</td><td>раструб: 4 стенки, кайма 5 мм</td></tr>
+      <tr><td>4</td><td>золото</td><td>Обод диска, прижим-«грибок», панель лица, 2 спиральные решётки, 2 шестерни, бак, манометр, 3 патрона, 4 колонны, 4 ножки</td><td>24</td><td>—</td></tr>
+      <tr><td>5</td><td>чёрный</td><td>Диск-платтер, столик со штырьком, крепёж электроники (6 деталей)</td><td>8</td><td>штырёк Ø1,9 — скорость стенок пониже</td></tr>
+      <tr><td>6</td><td>белый</td><td>Световой стакан, прижим кольца, световое кольцо, держатель ручки с крышкой, 2 циферблата</td><td>33</td><td>смена на чёрный на 3,2 и 1,2 мм (риски циферблатов)</td></tr>
+      <tr><td>7</td><td>медь</td><td>Трубы правого бока</td><td>1</td><td>можно золотым</td></tr>
+      <tr><td>8</td><td>прозрачный</td><td>3 лампы Эдисона</td><td>1</td><td>кайма 3 мм</td></tr>
+    </tbody>
+  </table></div>
+  <p>Порядок: <b>сначала стол 6</b> (белый) — на нём проверяется главный риск: читается ли метка сквозь столик при включённом кольце. Потом 5, затем корпус и декор.</p>
+</div></section>
+
+<section id="checklist" class="band"><div class="wrap">
+  <h2>Перед включением: пять проверок руками</h2>
+  <ol class="check">
+    <li><b>Ручка M5Stack.</b> Подайте на неё 5 В и измерьте мультиметром SDA и SCL относительно GND. Должно быть не больше 3,3 В. Если 5 В — питайте ручку от 3V3, иначе можно испортить ESP32.</li>
+    <li><b>Метка на столе.</b> PN532 под напечатанным столиком, кольцо включено: метка должна читаться в любом повороте пластинки. В мониторе порта появится её номер.</li>
+    <li><b>Питание под нагрузкой.</b> Зарядник 2 А, громкий трек с басом, кольцо горит. Если плата перезагружается — уменьшите <code>VOL_MAX_GAIN</code> и поставьте второй конденсатор 1000 мкФ прямо на вход усилителя.</li>
+    <li><b>Первый диод кольца.</b> Если он мигает не тем цветом — запитайте кольцо через диод 1N4007 (≈4,3 В) или поставьте 74AHCT125.</li>
+    <li><b>AUX.</b> На плате PCM5102A вывод SCK на землю, перемычки H1L, H2L, H4L в положение L, H3L — в H. Долгое нажатие ручки переключает «вибродинамик / AUX».</li>
+  </ol>
+  <h3>Провода и крепёж</h3>
+  <p>Dupont 10 см — до модулей на основании, 20 см — до ручки, от деки (PN532, кольцо) — запас 12–15 см, чтобы снимать корпус. Винты M3: 4 шт. × 10 мм, 3 × 12, 9 × 8, 2 × 6, 2 × 20 с гайками.</p>
+</div></section>
+
+<section id="files" class="band"><div class="wrap">
+  <h2>Файлы проекта</h2>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>Что</th><th>Где в репозитории</th></tr></thead>
+    <tbody>
+      <tr><td>Столы для печати (3MF), детали (STL), рендеры</td><td><code>tools/gramophone/out/</code></td></tr>
+      <tr><td>Инструкция печати и сборки</td><td><code>tools/gramophone/README_RU.txt</code></td></tr>
+      <tr><td>Генератор корпуса (размеры — в словаре P)</td><td><code>tools/gramophone/gramophone.py</code></td></tr>
+      <tr><td>Прошивка</td><td><code>firmware/src/main.cpp</code>, заливка: <code>pio run -t upload</code></td></tr>
+      <tr><td>Схема подключения и проверки</td><td><code>docs/wiring.md</code></td></tr>
+      <tr><td>Эмуляция и проверки с результатами</td><td><code>tools/emulation/</code> и <code>tools/emulation/results/</code></td></tr>
+      <tr><td>Список покупок</td><td><code>docs/shopping-list.md</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>3D-превью с разрезом и подписанной электроникой: <a href="https://claude.ai/artifact/AzpfFMCcMnHA5aKm9Zi3FY">Mini-Vinyl Gramophone</a>. Ветка: <code>ccr-4e6f6a63-fvxcvq</code>.</p>
+  <p class="note">Ограничения: размеры покупных модулей взяты из документации и лотов, а не измерены; звук через стол и трубу и чтение метки проверятся только на живой сборке. После получения деталей измерьте их и поправьте числа в словаре P — генератор сам проверит, что всё снова помещается.</p>
+</div></section>
+</main>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
