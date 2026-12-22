@@ -87,6 +87,7 @@ tr.part:hover td { background: color-mix(in srgb, var(--accent) 9%, transparent)
           <button id="v-right" type="button">Справа</button>
           <button id="v-back" type="button">Сзади</button>
           <button id="v-top" type="button">Сверху</button>
+          <button id="v-figure" type="button">Фигурка</button>
           <button id="cut" type="button" aria-pressed="false">Разрез</button>
           <button id="elec" type="button" aria-pressed="true">Электроника</button>
           <button id="xray" type="button" aria-pressed="false">Прозрачный корпус</button>
@@ -130,7 +131,7 @@ tr.part:hover td { background: color-mix(in srgb, var(--accent) 9%, transparent)
   var fill = new THREE.DirectionalLight(0xffe6c8, 0.35); fill.position.set(-400, 200, -300); scene.add(fill);
   var root = new THREE.Group(); root.rotation.x = -Math.PI / 2; scene.add(root);   // модель: Z вверх
   var clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e6);
-  var finish = { brown: [0.45, 0.05], gold: [0.32, 0.55], black: [0.5, 0.05], white: [0.7, 0.0], gray: [0.6, 0.1], pcb: [0.5, 0.1], copper: [0.34, 0.6], clear: [0.12, 0.0] };
+  var finish = { brown: [0.45, 0.05], gold: [0.32, 0.55], black: [0.5, 0.05], white: [0.7, 0.0], gray: [0.6, 0.1], pcb: [0.5, 0.1], copper: [0.34, 0.6], clear: [0.12, 0.0], figure: [0.55, 0.05] };
   var meshes = {};
   data.parts.forEach(function (p) {
     var g = new THREE.BufferGeometry();
@@ -201,7 +202,8 @@ tr.part:hover td { background: color-mix(in srgb, var(--accent) 9%, transparent)
   }
   function setView(name) {
     var d = 500 + 470 * slider.value / 100, t = center.clone();
-    var pos = { iso: [0.62, 0.42, 0.78], front: [0, 0.12, 1], right: [1, 0.22, 0.08], back: [0.25, 0.2, -1], top: [0, 1, 0.02] }[name];
+    if (name === 'figure') { d = 190; t = new THREE.Vector3(-12, 104, 12); }
+    var pos = { iso: [0.62, 0.42, 0.78], front: [0, 0.12, 1], right: [1, 0.22, 0.08], back: [0.25, 0.2, -1], top: [0, 1, 0.02], figure: [0.35, 0.3, 1] }[name];
     var v = new THREE.Vector3(pos[0], pos[1], pos[2]).normalize().multiplyScalar(d);
     camera.position.copy(t.clone().add(v)); controls.target.copy(t); controls.update();
   }
@@ -212,7 +214,7 @@ tr.part:hover td { background: color-mix(in srgb, var(--accent) 9%, transparent)
   }
   var slider = document.getElementById('explode');
   slider.addEventListener('input', function () { setExplode(slider.value / 100); center.y = 118 + 45 * slider.value / 100; controls.target.copy(center); });
-  ['iso', 'front', 'right', 'back', 'top'].forEach(function (n) { document.getElementById('v-' + n).addEventListener('click', function () { setView(n); }); });
+  ['iso', 'front', 'right', 'back', 'top', 'figure'].forEach(function (n) { document.getElementById('v-' + n).addEventListener('click', function () { setView(n); }); });
   var elBtn = document.getElementById('elec');
   elBtn.addEventListener('click', function () {
     var on = elBtn.getAttribute('aria-pressed') !== 'true'; elBtn.setAttribute('aria-pressed', on ? 'true' : 'false');

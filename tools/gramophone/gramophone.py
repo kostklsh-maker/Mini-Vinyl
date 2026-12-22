@@ -687,6 +687,57 @@ def make_arm():
     m += cyl(TUBE_R + 3.0, z1 - 1.8, z1 - 1.2, H[0], H[1], r2=TUBE_R + 3.6) + cyl(TUBE_R + 3.6, z1 - 1.2, z1, H[0], H[1])
     return m - cyl(TUBE_R + 0.2, z0 - 1, z1 + 1, H[0], H[1])
 
+# ------------------------------------------------------------------ фигурка: брейкдансер на голове (headspin)
+def ellipsoid(a, b, c, x=0.0, y=0.0, z=0.0, seg=32):
+    return Manifold.sphere(1.0, seg).scale([a, b, c]).translate([x, y, z])
+
+def limb(pts, radii, seg=20):
+    """Конечность: цепочка шаров разного радиуса, соседние обтянуты оболочкой (плавно сужается)."""
+    balls = [sphere(r, *p, seg=seg) for p, r in zip(pts, radii)]
+    return union([Manifold.batch_hull([a, b]) for a, b in zip(balls, balls[1:])])
+
+FIG_HOLE = (P["pin_d"] / 2 + 0.15, 6.0)   # гнездо под штырёк в макушке: радиус, глубина
+
+def make_figure():
+    """Брейкдансер крутится на голове: макушка (шапка-бини) плоская Ø10 с гнездом под штырёк, ноги «ножницами»
+    вверх-в стороны, руки скрещены на груди. Локально: макушка на z = 0 — это и стол принтера, и пластинка.
+    Все наклоны ≤ 45° от вертикали: печать макушкой вниз без поддержек (с каймой)."""
+    parts = []
+    # голова в шапке-бини: шар срезан снизу — плоская макушка Ø≈10 мм
+    head = sphere(7.0, 0, 0, 5.0, seg=48)
+    beanie = sphere(7.35, 0, 0, 5.0, seg=48) ^ box(-9, -9, -1, 9, 9, 5.6)
+    cuff = cyl(7.45, 4.6, 6.0, seg=48) ^ sphere(7.6, 0, 0, 5.0, seg=48)
+    face = [sphere(0.8, s * 2.4, -6.4, 8.0, seg=10) for s in (-1, 1)]            # глаза (лицо смотрит вперёд, −Y)
+    nose = sphere(1.0, 0, -6.5, 8.9, seg=12)
+    parts += [head, beanie, cuff, nose] + face
+    parts.append(cyl(2.7, 10.5, 14.0, seg=24))                                    # шея
+    # толстовка: оболочка плеч и талии + капюшон у шеи
+    hood = ellipsoid(5.2, 4.6, 1.6, 0, 0.6, 13.4)                                 # капюшон — одной оболочкой с плечами:
+    collar = cyl(3.4, 10.2, 12.7, r2=5.0, seg=36).scale([1, 0.82, 1]).translate([0, 0.3, 0])   # воротник: конус от головы, 35°
+    parts.append(Manifold.batch_hull([collar, hood, ellipsoid(7.6, 4.4, 3.0, 0, 0, 16.0), ellipsoid(5.8, 3.8, 3.0, 0, 0, 30.0)]))  # склоны ≤ 45°
+    parts.append(cyl(5.9, 29.0, 31.2, seg=36).scale([1, 0.68, 1]))                 # пояс толстовки
+    # руки скрещены на груди: плечо → кисть у противоположного бока (наклон ≤ 45°)
+    for sx in (-1, 1):
+        sh = (sx * 5.9, 0.0, 17.0)
+        el = (sx * 3.5, -4.4, 22.8)
+        hand = (-sx * 3.0, -4.3, 29.5)
+        parts.append(limb([sh, el, hand], [2.1, 2.0, 1.9]))
+        parts.append(sphere(2.2, *hand, seg=16))                                   # кулак
+    # штаны и ноги «ножницами»: бедро → колено → щиколотка, каждый участок ≤ 37° от вертикали
+    parts.append(Manifold.batch_hull([ellipsoid(5.5, 3.7, 2.6, 0, 0, 31.5), ellipsoid(5.0, 3.4, 2.4, 0, 0, 34.5)]))
+    for sx in (-1, 1):
+        hip, knee, ank = (sx * 3.2, 0.0, 34.0), (sx * 11.0, 0.4, 46.0), (sx * 18.6, 0.8, 56.0)
+        parts.append(limb([hip, knee, ank], [3.9, 3.4, 2.9], seg=28))                 # мешковатые штаны
+        parts.append(limb([(sx * 15.9, 0.65, 52.3), (sx * 17.3, 0.7, 54.2), (sx * 18.0, 0.75, 55.2)], [2.95, 3.5, 3.5], seg=28))   # отворот штанины — плавно
+        d = np.array(ank) - np.array(knee); d /= np.linalg.norm(d)
+        toe = np.array(ank) + d * 7.0 + np.array([0, -2.0, 0])
+        parts.append(Manifold.batch_hull([sphere(3.3, *ank, seg=24), sphere(2.8, *toe, seg=24)]))   # кроссовок
+        sole = np.array(ank) + d * 3.6
+        parts.append(rod(sole - d * 4.0, sole + d * 4.0, 3.45, 28) ^ (sphere(3.3, *ank, seg=24) + sphere(2.85, *toe, seg=24)).hull())  # подошва
+    m = union(parts) ^ box(-60, -60, 0, 60, 60, 200)                               # плоская макушка
+    return m - cyl(FIG_HOLE[0], -1, FIG_HOLE[1], seg=24) - cyl(FIG_HOLE[0] + 0.4, -1, 0.4, r2=FIG_HOLE[0], seg=24)
+
+
 # ------------------------------------------------------------------ макеты покупных деталей (для проверки места)
 def ghosts():
     """→ [(ключ, название, тело в сборке, вектор разнесения)]"""
@@ -728,7 +779,7 @@ def ghosts():
 
 
 # ------------------------------------------------------------------ сборка
-COL = dict(brown="#4a1a14", gold="#c9a24a", black="#1c1c1e", white="#f2efe6", gray="#8d8f94", pcb="#2f7d4f", copper="#b8693e", clear="#f6e7c1")
+COL = dict(figure="#c23b2b", brown="#4a1a14", gold="#c9a24a", black="#1c1c1e", white="#f2efe6", gray="#8d8f94", pcb="#2f7d4f", copper="#b8693e", clear="#f6e7c1")
 
 def build():
     """→ список деталей: имя, название, цвет, тело в сборке, вектор разнесения, поворот для печати."""
@@ -748,7 +799,7 @@ def build():
     add("diffuser", "Световое кольцо гнезда", "white", make_diffuser().translate([cx, cy, 0]), (0, 0, 36))
     add("platter", "Диск-платтер", "black", make_platter().translate([cx, cy, 0]), (0, 0, 22))
     add("rim", "Латунный обод диска", "gold", make_rim().translate([cx, cy, 0]), (0, 0, 14))
-    add("clamp", "Прижим-«грибок» на штырёк", "gold", make_clamp().translate([cx, cy, disc_seat() + P["disc_t"]]), (0, 0, 112))
+    add("figure", "Фигурка: брейкдансер на голове", "figure", make_figure().translate([cx, cy, disc_seat() + P["disc_t"]]), (0, 0, 120))
     # ручка громкости с подсветкой на лице
     add("enc_holder", "Держатель ручки", "white", xf(make_enc_holder(), [(-1, 0, 0), (0, 0, 1), (0, 1, 0)], (0, -HB, ENC_Z)), (0, 30, 0), None, "enc_holder")
     FRONT = [(1, 0, 0), (0, 0, 1), (0, -1, 0)]
@@ -877,6 +928,7 @@ PLATES = [
     ("6_svet_white", ["cup", "retainer", "diffuser", "enc_holder", "enc_cap", "dial", "gauge_face"]),
     ("7_truby_copper", ["pipes"]),
     ("8_lampy_clear", ["bulb", "bulb", "bulb"]),
+    ("9_figurka", ["figure"]),
 ]
 
 def main():
@@ -915,6 +967,11 @@ def main():
             bb = pm[p["src"]].bounding_box()
             summary.append((p["src"], p["title"], p["color"], sum(q["src"] == p["src"] for q in parts),
                             round(bb[3] - bb[0], 1), round(bb[4] - bb[1], 1), round(bb[5], 1), round(pm[p["src"]].volume() / 1000, 1)))
+    for k in {k for _, keys in PLATES for k in keys} - set(pm):           # детали не из сборки (запасной «грибок»)
+        mm = LOCAL[k](); b0 = mm.bounding_box(); pm[k] = mm.translate([-(b0[0] + b0[3]) / 2, -(b0[1] + b0[4]) / 2, -b0[2]])
+        write_stl(os.path.join(OUT, "stl", k + ".stl"), pm[k]); bb = pm[k].bounding_box()
+        summary.append((k, "Прижим-«грибок» (запасной, вместо фигурки)", "gold", 1, round(bb[3] - bb[0], 1), round(bb[4] - bb[1], 1),
+                        round(bb[5], 1), round(pm[k].volume() / 1000, 1)))
     for name, keys in PLATES:
         write_3mf(os.path.join(OUT, "3mf", f"plate_{name}.3mf"), pack([(k, pm[k]) for k in keys]))
     for s in summary:
